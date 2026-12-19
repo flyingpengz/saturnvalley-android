@@ -63,10 +63,10 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
     private final class Pad extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int[] keys = {KEYCODE_DPAD_LEFT,KEYCODE_DPAD_RIGHT,KEYCODE_DPAD_UP,KEYCODE_DPAD_DOWN,
-            KEYCODE_X,KEYCODE_Z,KEYCODE_C,KEYCODE_V,KEYCODE_Q,KEYCODE_E,KEYCODE_ENTER,KEYCODE_SHIFT_RIGHT,KEYCODE_F1,KEYCODE_SHIFT_LEFT};
-        private final String[] labels = {"◀","▶","▲","▼","A","B","X","Y","L","R","START","SELECT","F1","RUN"};
-        private final float[] xs = {1,3,2,2,-1,-2,-2,-3,1,-1,-3.6f,3.6f,-2.3f,2.3f};
-        private final float[] ys = {-2,-2,-3,-1,-2,-1,-3,-2,0.8f,0.8f,-0.55f,-0.55f,0.8f,0.8f};
+            KEYCODE_X,KEYCODE_Z,KEYCODE_C,KEYCODE_V,KEYCODE_Q,KEYCODE_E,KEYCODE_ENTER,KEYCODE_SHIFT_RIGHT,KEYCODE_F1,KEYCODE_SHIFT_LEFT,KEYCODE_TAB};
+        private final String[] labels = {"◀","▶","▲","▼","A","B","X","Y","L","R","START","SELECT","F1","RUN","FF"};
+        private final float[] xs = {1,3,2,2,-1,-2,-2,-3,1,-1,-3.6f,3.6f,-2.3f,2.3f,3.55f};
+        private final float[] ys = {-2,-2,-3,-1,-2,-1,-3,-2,0.8f,1.25f,-0.55f,-0.55f,1.25f,0.8f,0.8f};
         private int held;
         private final long[] pressedAt = new long[keys.length];
         Pad() { super(Game.this); paint.setTextAlign(Paint.Align.CENTER); paint.setTypeface(Typeface.DEFAULT_BOLD); }
@@ -104,6 +104,7 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
         private final float[] positions = {1.25f,3.25f,2.25f,2.25f,-1.25f,-2.25f,-2.25f,-3.25f,
                                      4.45f,-4.45f,-4.45f,4.45f,-4.45f,4.45f};
         float x(int i) {
+            if (deck() && keys[i] == KEYCODE_TAB) return getWidth()/2f;
             if (deck()) {
                 return (positions[i] < 0 ? getWidth() : 0) + positions[i]*unit();
             }
