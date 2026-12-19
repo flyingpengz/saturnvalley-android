@@ -1,6 +1,5 @@
 """Build a signed Android APK from the native libraries and offline setup files."""
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -32,7 +31,8 @@ with tempfile.TemporaryDirectory(dir=work) as tmp:
     run("java", "-cp", tools / "lib/d8.jar", "com.android.tools.r8.D8", "--min-api", "28",
         "--lib", android, "--output", d, d / "app.jar")
     apk = d / "base.apk"
-    run(tools / ("aapt2"+ext), "link", "-I", android, "--manifest", here / "AndroidManifest.xml", "-o", apk)
+    run(tools / ("aapt2"+ext), "compile", "--dir", here / "res", "-o", d / "res.zip")
+    run(tools / ("aapt2"+ext), "link", d / "res.zip", "-I", android, "--manifest", here / "AndroidManifest.xml", "-o", apk)
     with zipfile.ZipFile(apk, "a", zipfile.ZIP_DEFLATED) as z:
         z.write(d / "classes.dex", "classes.dex")
         for abi in ("arm64-v8a", "x86_64"):
@@ -47,6 +47,12 @@ with tempfile.TemporaryDirectory(dir=work) as tmp:
             z.write(f, "assets/" + f.name)
         z.write(here.parents[1] / "LICENSE", "assets/licenses/SaturnValley.txt")
         z.write(sdl / "LICENSE.txt", "assets/licenses/SDL2.txt")
+        for path, name in (("src/vendor/tamp/LICENSE", "tamp"), ("src/vendor/lakesnes/LICENSE.txt", "LakeSnes"),
+                           ("port/unix/vendor/imgui/LICENSE.txt", "ImGui")):
+            z.write(here.parents[1] / path, "assets/licenses/" + name + ".txt")
+        for name in ("python", "pyodide"):
+            z.write(work / (name + "-license.txt"), "assets/licenses/" + name + ".txt")
+        z.write(sdk / "ndk/27.2.12479018/NOTICE", "assets/licenses/Android-NDK.txt")
     aligned = d / "aligned.apk"
     run(tools / ("zipalign"+ext), "-f", "4", apk, aligned)
     signer = tools / "lib/apksigner.jar"

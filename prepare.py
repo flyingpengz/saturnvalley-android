@@ -48,3 +48,8 @@ with zipfile.ZipFile(out / "setup.zip", "w", zipfile.ZIP_DEFLATED) as z:
         z.write(ROOT / name, name)
     for path in (ROOT / "src/custom_assets").rglob("*.json"):
         z.write(path, path.relative_to(ROOT))
+
+fetch("https://raw.githubusercontent.com/pyodide/pyodide/0.27.7/LICENSE", out.parent / "pyodide-license.txt",
+      bytes.fromhex("1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5"))
+fetch("https://raw.githubusercontent.com/python/cpython/v3.12.7/LICENSE", out.parent / "python-license.txt",
+      bytes.fromhex("3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf"))

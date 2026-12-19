@@ -1,12 +1,11 @@
 <!doctype html><meta charset="utf-8"><script>
 function receive(data) {
-    const e = {data};
-    if (typeof e.data === "string") {
-        if (e.data === "error") Setup.fail();
-        else Setup.progress(e.data);
+    if (typeof data === "string") {
+        if (data === "error") Setup.fail();
+        else Setup.progress(data);
         return;
     }
-    const bytes = new Uint8Array(e.data);
+    const bytes = new Uint8Array(data);
     for (let i = 0; i < bytes.length; i += 24576)
         Setup.part(btoa(String.fromCharCode(...bytes.subarray(i, i + 24576))));
     Setup.done();

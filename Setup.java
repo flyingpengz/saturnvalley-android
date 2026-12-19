@@ -42,6 +42,7 @@ public final class Setup extends Activity {
         panel.setPadding(48, 20, 48, 20);
         panel.setBackgroundColor(Color.rgb(21, 18, 49));
         TextView title = new TextView(this);
+        title.setGravity(Gravity.CENTER);
         title.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         title.setText("SaturnValley");
         title.setTextSize(32);
@@ -57,7 +58,10 @@ public final class Setup extends Activity {
         choose.setText("Select ROM");
         choose.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1));
-        panel.addView(choose);
+        choose.setTextColor(0xff21193d);
+        choose.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffffd67a));
+        panel.addView(choose, new LinearLayout.LayoutParams(
+                (int)(200 * getResources().getDisplayMetrics().density), -2));
         setContentView(panel);
         if (pack.exists()) {
             try {

@@ -2,10 +2,10 @@
     package="com.flyingpengz.saturnvalley" android:versionName="0.3.0" android:versionCode="300">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
     <uses-feature android:glEsVersion="0x00020000" android:required="true"/>
-    <application android:label="SaturnValley" android:allowBackup="false"
+    <application android:icon="@drawable/saturn" android:label="SaturnValley" android:allowBackup="false"
         android:extractNativeLibs="true" android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".Setup" android:exported="true" android:screenOrientation="sensorLandscape"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|uiMode">
+            android:resizeableActivity="true" android:configChanges="density|keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
@@ -13,6 +13,6 @@
         </activity>
         <activity android:name=".Game" android:exported="false" android:process=":game"
             android:screenOrientation="sensorLandscape" android:launchMode="singleTask"
-            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"/>
+            android:resizeableActivity="true" android:configChanges="density|layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"/>
     </application>
 </manifest>
