@@ -140,7 +140,7 @@ final class Companion implements DisplayManager.DisplayListener {
         private Bitmap map;
         private int pressed = -1;
         private float w,h,u;
-        private boolean pad;
+        private boolean pad, zoom, holdingRun;
 
         Dashboard(Context context) {
             super(context);
@@ -182,17 +182,32 @@ final class Companion implements DisplayManager.DisplayListener {
             text("SaturnValley",12*u,22*u,18,gold,false);
             panel(w-115*u,5*u,107*u,34*u,0xff473877);
             text(pad ? "Party" : "Touch pad",w-61*u,22*u,13,cream,true);
-            if (pad) return;
+            if (pad) { canvas=null; return; }
             float top = 46*u, body = h-104*u, left = w*.51f;
             panel(8*u,top,left-12*u,body,0xff231f43);
             float cx = left/2+2*u, cy = top+body/2;
-            if (data[0]>0 && data[0]==cachedMap && map!=null) {
+            boolean available = data[0]>0 && data[0]==cachedMap && map!=null;
+            if (!available) zoom = false;
+            if (zoom) {
+                c.drawColor(0xff17132e);
+                left = w;
+                body = h;
+                cx = w/2;
+                cy = h/2;
+            }
+            if (available) {
                 float scale = Math.min((left-21*u)/256,(body-10*u)/224);
                 rect.set(cx-128*scale,cy-112*scale,cx+128*scale,cy+112*scale);
                 ink.setColor(Color.WHITE);
                 ink.setFilterBitmap(false);
                 c.drawBitmap(map,null,rect,ink);
                 float x=rect.left+data[1]*scale, y=rect.top+data[2]*scale;
+                float phase=(android.os.SystemClock.uptimeMillis()%1500)/1500f;
+                ink.setStyle(Paint.Style.STROKE);
+                ink.setStrokeWidth(1.5f*u);
+                ink.setColor(Color.argb((int)(180*(1-phase)),255,255,255));
+                c.drawCircle(x,y,(6+phase*6)*u,ink);
+                ink.setStyle(Paint.Style.FILL);
                 ink.setColor(0xff241534);
                 c.drawCircle(x,y,6*u,ink);
                 ink.setColor(0xffff694b);
@@ -204,19 +219,22 @@ final class Companion implements DisplayManager.DisplayListener {
                 text(data[0]<0 ? "Find the map first" : data.length==5 ? "Start your adventure" :
                      "Outside map area",cx,cy+12*u,12,cream,true);
             }
-            float x=left+4*u, width=w-x-8*u;
-            panel(x,top,width,body,0xff231f43);
-            int members = (data.length-5)/9;
-            if (members==0) text("Party",x+width/2,cy,16,gold,true);
-            float row = Math.min(60*u,(body-8*u)/Math.max(1,members));
-            for (int i=0;i<members;i++) {
-                int k=5+i*9;
-                StringBuilder name=new StringBuilder();
-                for (int j=0;j<5 && data[k+j]!=0;j++) name.append((char)data[k+j]);
-                float y=top+4*u+row*i;
-                text(name.toString(),x+10*u,y+row*.28f,14,gold,false);
-                text("HP "+data[k+5]+"/"+data[k+6],x+10*u,y+row*.69f,12,cream,false);
-                text("PP "+data[k+7]+"/"+data[k+8],x+width*.53f,y+row*.69f,12,mint,false);
+            if (zoom) { canvas=null; return; }
+            {
+                float x=left+4*u, width=w-x-8*u;
+                panel(x,top,width,body,0xff231f43);
+                int members = (data.length-5)/9;
+                if (members==0) text("Party",x+width/2,cy,16,gold,true);
+                float row = Math.min(60*u,(body-8*u)/Math.max(1,members));
+                for (int i=0;i<members;i++) {
+                    int k=5+i*9;
+                    StringBuilder name=new StringBuilder();
+                    for (int j=0;j<5 && data[k+j]!=0;j++) name.append((char)data[k+j]);
+                    float y=top+4*u+row*i;
+                    text(name.toString(),x+10*u,y+row*.28f,14,gold,false);
+                    text("HP "+data[k+5]+"/"+data[k+6],x+10*u,y+row*.69f,12,cream,false);
+                    text("PP "+data[k+7]+"/"+data[k+8],x+width*.53f,y+row*.69f,12,mint,false);
+                }
             }
             for (int i=0;i<5;i++) {
                 boolean active = i==pressed || (i==2 && (data[4]&2)!=0) ||
@@ -224,12 +242,15 @@ final class Companion implements DisplayManager.DisplayListener {
                 float step=(w-8*u)/5;
                 panel(8*u+i*step,h-50*u,step-8*u,42*u,active ? 0xff995337 : 0xff382c64);
                 String label = i==2 && data[3]==0 ? "Run off" : actions[i];
-                text(label,4*u+(i+.5f)*step,h-29*u,13,active ? gold : cream,true);
+                boolean blocked = (i==0 && (data[4]&8)==0) || ((i==2 || i==3) && (data[4]&4)!=0);
+                text(label,4*u+(i+.5f)*step,h-29*u,13,blocked ? 0xffa5a1b8 : active ? gold : cream,true);
             }
+            canvas = null;
         }
 
         void release() {
-            if (pressed==2) Game.onNativeKeyUp(KEYCODE_SHIFT_LEFT);
+            if (holdingRun) Game.onNativeKeyUp(KEYCODE_SHIFT_LEFT);
+            holdingRun = false;
             pressed=-1;
             invalidate();
         }
@@ -242,10 +263,20 @@ final class Companion implements DisplayManager.DisplayListener {
             }
             if (action!=MotionEvent.ACTION_DOWN) return true;
             float x=event.getX(), y=event.getY();
+            if (zoom) {
+                zoom=false;
+                invalidate();
+                return true;
+            }
             if (y<44*u && x>w-120*u) {
                 pad=!pad;
                 controls.release();
                 controls.setVisibility(pad ? VISIBLE : GONE);
+                invalidate();
+                return true;
+            }
+            if (!pad && y>=46*u && y<h-58*u && x<w*.51f && data[0]>0) {
+                zoom=!zoom;
                 invalidate();
                 return true;
             }
@@ -256,7 +287,11 @@ final class Companion implements DisplayManager.DisplayListener {
             case 1: requests.getAndUpdate(v -> v|256); break;
             case 2:
                 if (data[3]==0) Toast.makeText(game,"Enable Run in F1 > Enhancements",Toast.LENGTH_SHORT).show();
-                else Game.onNativeKeyDown(KEYCODE_SHIFT_LEFT);
+                else if (data[3]==2) requests.getAndUpdate(v -> v|2048);
+                else {
+                    holdingRun=true;
+                    Game.onNativeKeyDown(KEYCODE_SHIFT_LEFT);
+                }
                 break;
             case 3: requests.getAndUpdate(v -> v|1024); break;
             case 4: Game.onNativeKeyDown(KEYCODE_F1); Game.onNativeKeyUp(KEYCODE_F1); break;
