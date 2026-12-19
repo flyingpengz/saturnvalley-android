@@ -7,6 +7,14 @@ extractor once. Only validated input is passed to the extractor. The app
 checks the resulting pack against the Windows build's SHA-256 before replacing
 the local copy. The app has no Internet permission.
 
+## Setup and repair
+
+Select your own unmodified US EarthBound ROM from the Android file picker.
+Keep the app open until the game starts. Once the installed data verifies,
+the app skips setup. For a manual rebuild, save in game and open **F1 >
+States > Setup & Repair**. Choose **Continue** to keep verified data or
+select the ROM again to rebuild it. Clearing app storage also removes saves.
+
 ## Build
 
 Use Python 3.12+, JDK 17, CMake, Ninja, curl and a checkout with the tamp
