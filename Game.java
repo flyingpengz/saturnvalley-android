@@ -9,6 +9,11 @@ import static android.view.KeyEvent.*;
 
 public final class Game extends SDLActivity implements InputManager.InputDeviceListener {
     private Pad pad;
+
+    // Called by the native F1 confirmation before the SDL game activity exits.
+    public void openSetup() {
+        startActivity(new android.content.Intent(this, Setup.class).putExtra("repair", true));
+    }
     @Override protected String[] getArguments() {
         return new String[]{"--game", "earthbound", "--fullscreen", "--pack", getFilesDir() + "/assets.svpack"};
     }
@@ -54,6 +59,10 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
     @Override protected void onDestroy() {
         getSystemService(InputManager.class).unregisterInputDeviceListener(this);
         super.onDestroy();
+        // Game is the only activity in the dedicated :game process. SDL and
+        // the game keep process-wide state that must not survive a relaunch.
+        // The setup activity lives in the main process and stays open.
+        if (isFinishing()) System.exit(0);
     }
     @Override protected void onPause() {
         if (pad != null) pad.update(0);
