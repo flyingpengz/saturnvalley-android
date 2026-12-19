@@ -9,6 +9,22 @@ import static android.view.KeyEvent.*;
 
 public final class Game extends SDLActivity implements InputManager.InputDeviceListener {
     private Pad pad;
+    private Companion companion;
+
+    // Called by the native renderer on its SDL thread.
+    public int companionPoll(boolean enabled) {
+        return companion == null ? -1 : companion.poll(enabled);
+    }
+    public void companionUpdate(int[] status, int[] map) {
+        if (companion != null) companion.update(status, map);
+    }
+    void syncControls() {
+        if (pad != null) pad.showControls(activeController < 0 && !companion.active());
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        if (companion != null) companion.resume();
+    }
 
     // Called by the native F1 confirmation before the SDL game activity exits.
     public void openSetup() {
@@ -23,7 +39,8 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (mLayout == null) return;
-        pad = new Pad();
+        companion = new Companion(this);
+        pad = new Pad(this, false);
         getSystemService(InputManager.class).registerInputDeviceListener(this, null);
         mLayout.addView(pad, new ViewGroup.LayoutParams(-1, -1));
     }
@@ -53,7 +70,7 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
     @Override public void onInputDeviceRemoved(int id) {
         if (pad != null && id == activeController) {
             activeController = -1;
-            pad.showControls(true);
+            syncControls();
         }
     }
     @Override protected void onDestroy() {
@@ -65,11 +82,13 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
         if (isFinishing()) System.exit(0);
     }
     @Override protected void onPause() {
-        if (pad != null) pad.update(0);
+        if (companion != null) companion.pause();
+        if (pad != null) pad.release();
         super.onPause();
     }
 
-    private final class Pad extends View {
+    final class Pad extends View {
+        private final boolean secondary;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int[] keys = {KEYCODE_DPAD_LEFT,KEYCODE_DPAD_RIGHT,KEYCODE_DPAD_UP,KEYCODE_DPAD_DOWN,
             KEYCODE_X,KEYCODE_Z,KEYCODE_C,KEYCODE_V,KEYCODE_Q,KEYCODE_E,KEYCODE_ENTER,KEYCODE_SHIFT_RIGHT,KEYCODE_F1,KEYCODE_SHIFT_LEFT,KEYCODE_TAB};
@@ -78,10 +97,21 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
         private final float[] ys = {-2,-2,-3,-1,-2,-1,-3,-2,0.8f,1.25f,-0.55f,-0.55f,1.25f,0.8f,0.8f};
         private int held;
         private final long[] pressedAt = new long[keys.length];
-        Pad() { super(Game.this); paint.setTextAlign(Paint.Align.CENTER); paint.setTypeface(Typeface.DEFAULT_BOLD); }
+        Pad(android.content.Context context, boolean secondary) {
+            super(context);
+            this.secondary = secondary;
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTypeface(Typeface.DEFAULT_BOLD);
+        }
+        void release() {
+            for (int i=0; i<keys.length; ++i)
+                if ((held & (1<<i))!=0) onNativeKeyUp(keys[i]);
+            held = 0;
+            invalidate();
+        }
         private boolean visible = true;
         private int gameHeight;
-        private boolean deck() { return visible && getHeight() > getWidth() * .78f; }
+        private boolean deck() { return secondary || (visible && getHeight() > getWidth() * .78f); }
 
         void showControls(boolean show) {
             if (show == visible) return;
@@ -95,7 +125,7 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
             post(this::layoutGame);
         }
         private void layoutGame() {
-            if (mSurface == null || getHeight() == 0) return;
+            if (secondary || mSurface == null || getHeight() == 0) return;
             // On near-square displays give the controls their own area below
             // a 16:9 surface. SDL keeps the selected game aspect within it.
             gameHeight = deck() ? Math.round(getWidth() * 9f / 16f) : getHeight();
@@ -138,7 +168,7 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
                     onNativeKeyDown(code);
                 } else if (i >= 4 && now - pressedAt[i] < 50) {
                     // The game samples held keys once per frame. Retain very short taps.
-                    postDelayed(() -> {
+                    Game.this.getWindow().getDecorView().postDelayed(() -> {
                         if ((held & bit) == 0) onNativeKeyUp(code);
                     }, 50 - (now - pressedAt[i]));
                 } else onNativeKeyUp(code);
@@ -182,6 +212,7 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
         }
         @Override public boolean onTouchEvent(MotionEvent event) {
             int action = event.getActionMasked();
+            if (!secondary && companion.active()) return false;
             if (!visible) {
                 showControls(true);
                 return true;
