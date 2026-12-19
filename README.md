@@ -15,6 +15,27 @@ the app skips setup. For a manual rebuild, save in game and open **F1 >
 States > Setup & Repair**. Choose **Continue** to keep verified data or
 select the ROM again to rebuild it. Clearing app storage also removes saves.
 
+## Dual-screen handhelds (0.3.3)
+
+Open **F1 > Video > Dual screen**. The default is Off. The game stays on the
+display where you launched it. The first available secondary Android
+presentation display shows the companion. This can also be an external monitor.
+Turn the setting off if you do not want party information on that display.
+
+- The party panel shows HP and PP. Receive the Town Map in game to see the
+  local map, signs and current sector marker. Tap the map to expand or return.
+- Goods opens the regular inventory during free movement. States opens the
+  existing save and load menu on the game display. F1 opens settings.
+- FF toggles fast-forward. Run follows **F1 > Enhancements > Run button**.
+  Choose Hold or Toggle there. Tap Touch pad for the full controls and
+  Party to return. Shortcuts require a touch-capable second display.
+- The main display keeps controller focus. Disconnect the second display
+  to return to single-screen play. The preference survives restarts.
+
+A single folding display still uses the existing foldable layout. Firmware
+must expose a separate display that accepts Android Presentation windows.
+Check both screens on real hardware before claiming device compatibility.
+
 ## Build
 
 Use Python 3.12+, JDK 17, CMake, Ninja, curl and a checkout with the tamp
