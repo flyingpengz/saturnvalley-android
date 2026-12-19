@@ -1,0 +1,47 @@
+# SaturnValley for Android
+
+The Android app runs the same C game engine as the desktop port. SDL2 provides
+the Android activity, audio, rendering and gamepad events. The setup screen
+uses a local WebView running Pyodide to run the repository's Python asset
+extractor once. Only validated input is passed to the extractor. The app
+checks the resulting pack against the Windows build's SHA-256 before replacing
+the local copy. The app has no Internet permission.
+
+## Build
+
+Use Python 3.12+, JDK 17, CMake, Ninja, curl and a checkout with the tamp
+submodule initialized. Install the Android SDK platform 35, build-tools
+35.0.0 and NDK 27.2.12479018. Set ANDROID_HOME to the SDK root, and put
+Java, javac and jar on PATH. Set SV_KEYSTORE to a private PKCS12 file with
+one signing key and SV_KEY_PASSWORD to its password for this session only.
+Use a separate key for development. Keep signing materials outside Git.
+
+Run from the repository root, giving the script a private, empty workspace
+outside the checkout on first use. Keep its assets directory dedicated to
+this build. The script downloads SDL2, Pyodide and Python wheels and verifies
+their hashes. No ROM or generated game pack is needed at build time.
+
+    python port/android/build.py /path/to/android-work
+
+The signed output is SaturnValley-Android.apk in the work directory.
+Install with adb install -r on a device using the same signing key.
+
+## QA
+
+- Select an original US ROM in Android's picker. Wait for the opening logo.
+  Cold start again and verify that setup is skipped.
+- At file select switch between 2520x1080 and 2184x1968 landscape displays.
+  Verify the cursor is preserved and the game stays above the unfolded controls.
+- Attach an Android gamepad. Test stick movement, R3, shoulder tabs and the
+  connected pad name under Controls. Disconnect and check touch returns.
+- Physical device checks still needed include speaker output, Bluetooth,
+  hinge transitions, backgrounding and save persistence across an app update.
+
+## Components
+
+- [SDL 2.32.10](https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10)
+- [Pyodide 0.27.7](https://github.com/pyodide/pyodide/tree/0.27.7)
+- [CPython](https://github.com/python/cpython/tree/3.12)
+- Pillow, PyYAML, Pydantic, pydantic-core, annotated-types and typing-extensions
+  come from the pinned Pyodide lock file. Their wheels are included in the APK.
+- See assets/licenses in the APK for engine and dependency notices.
