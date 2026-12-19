@@ -1,0 +1,56 @@
+"""Build a signed Android APK from the native libraries and offline setup files."""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+work = Path(sys.argv[1]).resolve()
+sdk = Path(os.environ["ANDROID_HOME"])
+tools = sdk / "build-tools/35.0.0"
+android = sdk / "platforms/android-35/android.jar"
+sdl = work / "SDL2-2.32.10"
+ext = ".exe" if os.name == "nt" else ""
+key = Path(os.environ["SV_KEYSTORE"])
+output = work / "SaturnValley-Android.apk"
+
+
+def run(*args):
+    subprocess.run(args, check=True)
+
+
+with tempfile.TemporaryDirectory(dir=work) as tmp:
+    d = Path(tmp)
+    classes = d / "classes"
+    classes.mkdir()
+    run("javac", "-encoding", "UTF-8", "--release", "8", "-cp", android, "-d", classes,
+        *here.glob("*.java"), *(sdl / "android-project/app/src/main/java").rglob("*.java"))
+    run("jar", "cf", d / "app.jar", "-C", classes, ".")
+    run("java", "-cp", tools / "lib/d8.jar", "com.android.tools.r8.D8", "--min-api", "28",
+        "--lib", android, "--output", d, d / "app.jar")
+    apk = d / "base.apk"
+    run(tools / ("aapt2"+ext), "link", "-I", android, "--manifest", here / "AndroidManifest.xml", "-o", apk)
+    with zipfile.ZipFile(apk, "a", zipfile.ZIP_DEFLATED) as z:
+        z.write(d / "classes.dex", "classes.dex")
+        for abi in ("arm64-v8a", "x86_64"):
+            build = work / "build" / abi
+            for lib in (build / "libmain.so", build / "sdl/libSDL2.so"):
+                z.write(lib, f"lib/{abi}/{lib.name}")
+        for name in ("index.html", "import.js"):
+            z.write(here / name, "assets/" + name)
+        for f in (work / "assets").iterdir():
+            if f.suffix not in {".js", ".wasm", ".whl", ".json"} and f.name not in {"python_stdlib.zip", "setup.zip"}:
+                raise ValueError(f"Unexpected setup input: {f}")
+            z.write(f, "assets/" + f.name)
+        z.write(here.parents[1] / "LICENSE", "assets/licenses/SaturnValley.txt")
+        z.write(sdl / "LICENSE.txt", "assets/licenses/SDL2.txt")
+    aligned = d / "aligned.apk"
+    run(tools / ("zipalign"+ext), "-f", "4", apk, aligned)
+    signer = tools / "lib/apksigner.jar"
+    run("java", "-jar", signer, "sign", "--ks", key, "--ks-pass", "env:SV_KEY_PASSWORD",
+        "--out", output, aligned)
+    run("java", "-jar", signer, "verify", "--verbose", output)
+    print(output)
