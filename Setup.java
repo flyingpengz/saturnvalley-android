@@ -2,8 +2,6 @@ package com.flyingpengz.saturnvalley;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.graphics.Color;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Base64;
@@ -20,7 +18,7 @@ public final class Setup extends Activity {
     private static final String PACK = "792d8fd80f115ab1fda2fa56931a59f94cbe247146b9dcaf67b2faa524339a87";
     private static final String PICK = "Choose your unmodified US EarthBound ROM (.sfc or .smc).";
     private TextView status;
-    private Button choose;
+    private SetupScene scene;
     private File pack;
     private WebView web;
     private byte[] rom;
@@ -36,42 +34,57 @@ public final class Setup extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         pack = new File(getFilesDir(), "assets.svpack");
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setGravity(Gravity.CENTER);
-        panel.setPadding(48, 20, 48, 20);
-        panel.setBackgroundColor(Color.rgb(21, 18, 49));
-        TextView title = new TextView(this);
-        title.setGravity(Gravity.CENTER);
-        title.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        title.setText("SaturnValley");
-        title.setTextSize(32);
-        title.setTextColor(0xffffd67a);
-        panel.addView(title);
-        status = new TextView(this);
-        status.setTextSize(16);
-        status.setGravity(Gravity.CENTER);
-        status.setPadding(0, 24, 0, 24);
-        status.setText(PICK);
-        panel.addView(status);
-        choose = new Button(this);
-        choose.setText("Select ROM");
-        choose.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1));
-        choose.setTextColor(0xff21193d);
-        choose.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffffd67a));
-        panel.addView(choose, new LinearLayout.LayoutParams(
-                (int)(200 * getResources().getDisplayMetrics().density), -2));
-        setContentView(panel);
+        boolean valid = false;
         if (pack.exists()) {
             try {
-                if (pack.length() == 3868269 && PACK.equals(digest(Files.readAllBytes(pack.toPath()), "SHA-256"))) {
-                    launch();
-                    return;
-                }
-            } catch (Exception ignored) {}
-            status.setText("Game data needs repair. " + PICK);
+                valid = pack.length() == 3868269 && PACK.equals(digest(Files.readAllBytes(pack.toPath()), "SHA-256"));
+            } catch (Exception ignored) {
+                // Keep the old pack until a new one verifies.
+            }
         }
+        if (valid && !getIntent().getBooleanExtra("repair", false)) {
+            launch();
+            return;
+        }
+        scene = new SetupScene(this);
+        status = scene.status;
+        scene.heading.setText(pack.exists() ? "Setup & Repair" : "Welcome to SaturnValley");
+        scene.choose.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1));
+        if (valid) {
+            scene.play.setVisibility(View.VISIBLE);
+            scene.play.setOnClickListener(v -> launch());
+        }
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xff161438);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                         insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            return insets;
+        });
+        root.addView(scene, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
+        prompt = valid ? "Game data verified. Select a ROM to rebuild it,\nor continue with your current data." :
+            pack.exists() ? "Game data needs repair. " + PICK + "\nYour ROM and saves stay unchanged." :
+            PICK + "\nYour ROM and saves stay unchanged.";
+        android.view.accessibility.AccessibilityManager access =
+            getSystemService(android.view.accessibility.AccessibilityManager.class);
+        if (access.isEnabled()) status.setText(prompt);
+        else status.post(typeText);
+    }
+
+    private String prompt;
+    private int shown;
+    private final Runnable typeText = new Runnable() {
+        @Override public void run() {
+            status.setText(prompt.substring(0, ++shown));
+            if (shown < prompt.length()) status.postDelayed(this, 16);
+        }
+    };
+
+    @Override protected void onDestroy() {
+        if (status != null) status.removeCallbacks(typeText);
+        super.onDestroy();
     }
 
     private void launch() {
@@ -82,7 +95,10 @@ public final class Setup extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent intent) {
         super.onActivityResult(request, result, intent);
         if (request != 1 || result != RESULT_OK || intent == null || intent.getData() == null) return;
-        choose.setEnabled(false);
+        status.removeCallbacks(typeText);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        scene.busy(true);
+        scene.heading.setText("Preparing game data");
         status.setText("Checking ROM…");
         Uri uri = intent.getData();
         new Thread(() -> {
@@ -114,7 +130,8 @@ public final class Setup extends Activity {
         rom = null;
         output.reset();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        choose.setEnabled(true);
+        scene.heading.setText("Setup & Repair");
+        scene.busy(false);
         status.setText(message);
     }
 
