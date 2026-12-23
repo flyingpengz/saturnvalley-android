@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tarfile
@@ -32,6 +33,12 @@ for key in ("pyyaml", "pillow", "pydantic", "pydantic-core", "typing-extensions"
     name = pkg["file_name"]
     fetch("https://cdn.jsdelivr.net/pyodide/v0.27.7/full/" + name, out / name, bytes.fromhex(pkg["sha256"]))
 
+# Upstream's published Redux patch, the same one the Windows setup tool carries.
+patch = Path(os.environ["SV_REDUX_BPS"]).read_bytes()
+constants = (ROOT / "ebtools/redux_reference.py").read_text(encoding="utf8")
+if f'PINNED_PATCH_SHA256 = "{hashlib.sha256(patch).hexdigest()}"' not in constants:
+    raise ValueError("SV_REDUX_BPS is not the pinned upstream Redux patch")
+
 with zipfile.ZipFile(out / "setup.zip", "w", zipfile.ZIP_DEFLATED) as z:
     for path in (ROOT / "ebtools").rglob("*.py"):
         rel = path.relative_to(ROOT).as_posix()
@@ -46,6 +53,7 @@ with zipfile.ZipFile(out / "setup.zip", "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(rel, data)
     for name in ("earthbound.yml", "commondefs.yml", "src/data/text_refs.h", "src/data/runtime/asset_list.txt"):
         z.write(ROOT / name, name)
+    z.writestr("MaternalBound-Redux.bps", patch)
     for path in (ROOT / "src/custom_assets").rglob("*.json"):
         z.write(path, path.relative_to(ROOT))
 

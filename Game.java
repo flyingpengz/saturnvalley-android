@@ -1,6 +1,8 @@
 package com.flyingpengz.saturnvalley;
 
+import android.content.Intent;
 import android.graphics.*;
+import android.os.Build;
 import android.os.Bundle;
 import android.hardware.input.InputManager;
 import android.view.*;
@@ -19,19 +21,31 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
         if (companion != null) companion.update(status, map);
     }
     void syncControls() {
-        if (pad != null) pad.showControls(activeController < 0 && !companion.active());
+        if (pad != null) pad.showControls(!selector && activeController < 0 && !companion.active());
     }
     @Override protected void onResume() {
         super.onResume();
         if (companion != null) companion.resume();
     }
 
-    // Called by the native F1 confirmation before the SDL game activity exits.
-    public void openSetup() {
-        startActivity(new android.content.Intent(this, Setup.class).putExtra("repair", true));
+    // These three are called by android_call() on the SDL thread.
+    // Setup, from F1 or because Redux was chosen before its data was made.
+    public void openSetup(boolean redux, String unused) {
+        startActivity(new Intent(this, Setup.class).putExtra("repair", true).putExtra("redux", redux));
+    }
+    // Another game or the main menu. The activity finishes right after this.
+    public void relaunch(boolean select, String game) {
+        startActivity(new Intent(this, Setup.class).putExtra("relaunch", true)
+            .putExtra("select", select).putExtra("game", game));
+    }
+    // The main menu is touched directly, so the game's buttons stay hidden.
+    private volatile boolean selector;
+    public void selector(boolean on, String unused) {
+        selector = on;
+        runOnUiThread(this::syncControls);
     }
     @Override protected String[] getArguments() {
-        return new String[]{"--game", "earthbound", "--fullscreen", "--pack", getFilesDir() + "/assets.svpack"};
+        return new String[]{"--fullscreen"};
     }
     @Override public void setOrientationBis(int w, int h, boolean resizable, String hint) {
         super.setOrientationBis(w, h, false, "LandscapeLeft LandscapeRight");
@@ -39,6 +53,12 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (mLayout == null) return;
+        // The game reads these when SDL starts it, after this method.
+        String game = getIntent().getStringExtra("game");
+        if (game != null && !game.isEmpty()) nativeSetenv("SATURNVALLEY_ACTIVE", game);
+        if (getIntent().getBooleanExtra("select", false)) nativeSetenv("SATURNVALLEY_SELECT_ONCE", "1");
+        String device = (Build.MANUFACTURER + " " + Build.MODEL + " " + Build.DEVICE).toLowerCase(java.util.Locale.ROOT);
+        if (device.contains("ayn") && device.contains("thor")) nativeSetenv("SATURNVALLEY_TWO_SCREENS", "1");
         companion = new Companion(this);
         pad = new Pad(this, false);
         getSystemService(InputManager.class).registerInputDeviceListener(this, null);
@@ -53,7 +73,17 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
         activeController = event.getDeviceId();
         pad.showControls(false);
     }
+    // Android's Back would close the game and lose progress. Treat it as Esc:
+    // it leaves a menu page and never quits a running game.
+    @Override public void onBackPressed() {
+        onNativeKeyDown(KEYCODE_ESCAPE);
+        getWindow().getDecorView().postDelayed(() -> onNativeKeyUp(KEYCODE_ESCAPE), 50);
+    }
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getKeyCode() == KEYCODE_BACK && !e.isFromSource(InputDevice.SOURCE_GAMEPAD)) {
+            if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) onBackPressed();
+            return true;
+        }
         if (e.getAction() == KeyEvent.ACTION_DOWN && e.isFromSource(InputDevice.SOURCE_GAMEPAD))
             controllerUsed(e);
         return super.dispatchKeyEvent(e);
@@ -212,7 +242,7 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
         }
         @Override public boolean onTouchEvent(MotionEvent event) {
             int action = event.getActionMasked();
-            if (!secondary && companion.active()) return false;
+            if (!secondary && (selector || companion.active())) return false;
             if (!visible) {
                 showControls(true);
                 return true;

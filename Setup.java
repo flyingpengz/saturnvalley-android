@@ -15,11 +15,30 @@ import java.security.MessageDigest;
 
 public final class Setup extends Activity {
     private static final String ORIGIN = "https://setup.invalid/";
-    private static final String PACK = "792d8fd80f115ab1fda2fa56931a59f94cbe247146b9dcaf67b2faa524339a87";
+    // The packs setup must produce. Update these with ebtools (see README.md).
+    private enum Data {
+        EARTHBOUND("assets.svpack", 3868269, "792d8fd80f115ab1fda2fa56931a59f94cbe247146b9dcaf67b2faa524339a87"),
+        REDUX("redux.svpack", 5985051, "6ea27da47de2139cd4ceb7fc57366d60db55eceb4d1cf8f3a2336103f5cd9ef4");
+        final String made, sha;
+        final int size;
+        Data(String made, int size, String sha) { this.made = made; this.size = size; this.sha = sha; }
+    }
     private static final String PICK = "Choose your unmodified US EarthBound ROM (.sfc or .smc).";
     private TextView status;
     private SetupScene scene;
-    private File pack;
+    private File file(Data data) {
+        return data == Data.EARTHBOUND ? new File(getFilesDir(), "assets.svpack")
+                                       : new File(getFilesDir(), "redux/assets.svpack");
+    }
+    private boolean ready(Data data) {
+        File f = file(data);
+        try {
+            return f.length() == data.size && data.sha.equals(digest(Files.readAllBytes(f.toPath()), "SHA-256"));
+        } catch (Exception e) {
+            return false; // Keep the old pack until a new one verifies.
+        }
+    }
+    private boolean redux; // the player chose Redux before it was set up
     private WebView web;
     private byte[] rom;
     private final ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -33,27 +52,28 @@ public final class Setup extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        pack = new File(getFilesDir(), "assets.svpack");
-        boolean valid = false;
-        if (pack.exists()) {
-            try {
-                valid = pack.length() == 3868269 && PACK.equals(digest(Files.readAllBytes(pack.toPath()), "SHA-256"));
-            } catch (Exception ignored) {
-                // Keep the old pack until a new one verifies.
-            }
+        Intent from = getIntent();
+        boolean valid = ready(Data.EARTHBOUND), exists = file(Data.EARTHBOUND).exists();
+        redux = from.getBooleanExtra("redux", false);
+        if (valid && from.getBooleanExtra("relaunch", false)) {
+            View wait = new View(this);
+            wait.setBackgroundColor(0xff161438);
+            setContentView(wait);
+            launch(from.getStringExtra("game"), from.getBooleanExtra("select", false));
+            return;
         }
-        if (valid && !getIntent().getBooleanExtra("repair", false)) {
-            launch();
+        if (valid && !from.getBooleanExtra("repair", false)) {
+            open(new Intent(this, Game.class));
             return;
         }
         scene = new SetupScene(this);
         status = scene.status;
-        scene.heading.setText(pack.exists() ? "Setup & Repair" : "Welcome to SaturnValley");
+        scene.heading.setText(redux ? "Set up MaternalBound Redux" : exists ? "Setup & Repair" : "Welcome to SaturnValley");
         scene.choose.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1));
         if (valid) {
             scene.play.setVisibility(View.VISIBLE);
-            scene.play.setOnClickListener(v -> launch());
+            scene.play.setOnClickListener(v -> launch("", redux));
         }
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xff161438);
@@ -64,8 +84,9 @@ public final class Setup extends Activity {
         });
         root.addView(scene, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
-        prompt = valid ? "Game data verified. Select a ROM to rebuild it,\nor continue with your current data." :
-            pack.exists() ? "Game data needs repair. " + PICK + "\nYour ROM and saves stay unchanged." :
+        prompt = redux ? "Select your EarthBound ROM once to add Redux.\nYour ROM and saves stay unchanged." :
+            valid ? "Game data verified. Select a ROM to rebuild it,\nor continue with your current data." :
+            exists ? "Game data needs repair. " + PICK + "\nYour ROM and saves stay unchanged." :
             PICK + "\nYour ROM and saves stay unchanged.";
         android.view.accessibility.AccessibilityManager access =
             getSystemService(android.view.accessibility.AccessibilityManager.class);
@@ -87,9 +108,27 @@ public final class Setup extends Activity {
         super.onDestroy();
     }
 
-    private void launch() {
-        startActivity(new Intent(this, Game.class));
+    private void open(Intent game) {
+        startActivity(game);
         finish();
+    }
+
+    // Start the game in a new process. SDL cannot start twice in one, so let
+    // the last one end first.
+    private void launch(String game, boolean select) {
+        launch(new Intent(this, Game.class).putExtra("game", game).putExtra("select", select),
+               android.os.SystemClock.uptimeMillis() + 5000);
+    }
+    private void launch(Intent game, long deadline) {
+        if (isFinishing() || isDestroyed()) return;
+        boolean running = false;
+        java.util.List<android.app.ActivityManager.RunningAppProcessInfo> all =
+            getSystemService(android.app.ActivityManager.class).getRunningAppProcesses();
+        if (all != null) for (android.app.ActivityManager.RunningAppProcessInfo p : all)
+            running |= p.processName.endsWith(":game");
+        if (running && android.os.SystemClock.uptimeMillis() < deadline)
+            getWindow().getDecorView().postDelayed(() -> launch(game, deadline), 50);
+        else open(game);
     }
 
     @Override protected void onActivityResult(int request, int result, Intent intent) {
@@ -172,20 +211,39 @@ public final class Setup extends Activity {
         }
         @JavascriptInterface public void part(String data) {
             byte[] chunk = Base64.decode(data, Base64.NO_WRAP);
-            if (output.size() + chunk.length <= 3868269) output.write(chunk, 0, chunk.length);
+            if (output.size() + chunk.length <= Data.REDUX.size) output.write(chunk, 0, chunk.length);
         }
         @JavascriptInterface public void fail() {
-            runOnUiThread(() -> reset("Setup failed. Check free space and update Android System WebView."));
+            runOnUiThread(() -> {
+                boolean playable = ready(Data.EARTHBOUND);
+                reset(playable ? "EarthBound is ready, but Redux could not be set up.\nCheck free space and try again, or continue." :
+                    "Setup failed. Check free space and update Android System WebView.");
+                if (!playable) return;
+                scene.play.setVisibility(View.VISIBLE);
+                scene.play.setOnClickListener(v -> launch("", false));
+            });
         }
-        @JavascriptInterface public void done() {
+        @JavascriptInterface public void done(String name) {
+            byte[] made = output.toByteArray();
+            output.reset();
             try {
-                byte[] data = output.toByteArray();
-                if (!PACK.equals(digest(data, "SHA-256"))) throw new IOException();
-                File tmp = new File(getFilesDir(), "assets.tmp");
-                Files.write(tmp.toPath(), data);
-                Files.move(tmp.toPath(), pack.toPath(), StandardCopyOption.ATOMIC_MOVE);
-                runOnUiThread(() -> { reset("Ready"); launch(); });
-            } catch (Exception e) { fail(); }
+                for (Data data : Data.values()) {
+                    if (!data.made.equals(name) || !data.sha.equals(digest(made, "SHA-256"))) continue;
+                    File to = file(data), tmp = new File(to.getPath() + ".tmp");
+                    to.getParentFile().mkdirs();
+                    Files.write(tmp.toPath(), made);
+                    Files.move(tmp.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE);
+                }
+            } catch (Exception e) {
+                android.util.Log.w("SaturnValley", "Could not store " + name, e);
+            }
+        }
+        @JavascriptInterface public void finish() {
+            if (!ready(Data.EARTHBOUND) || !ready(Data.REDUX)) {
+                fail();
+                return;
+            }
+            runOnUiThread(() -> { reset("Ready"); launch(redux ? "redux" : "", false); });
         }
     }
 }

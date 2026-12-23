@@ -46,6 +46,8 @@ with tempfile.TemporaryDirectory(dir=work) as tmp:
                 raise ValueError(f"Unexpected setup input: {f}")
             z.write(f, "assets/" + f.name)
         z.write(here.parents[1] / "LICENSE", "assets/licenses/SaturnValley.txt")
+        for name in ("LICENSE", "README.md"):
+            z.write(here.parents[1] / "third_party/MaternalBound-Redux" / name, "assets/licenses/MaternalBound-Redux-" + name)
         z.write(sdl / "LICENSE.txt", "assets/licenses/SDL2.txt")
         for path, name in (("src/vendor/tamp/LICENSE", "tamp"), ("src/vendor/lakesnes/LICENSE.txt", "LakeSnes"),
                            ("port/unix/vendor/imgui/LICENSE.txt", "ImGui")):

@@ -1,13 +1,13 @@
 <!doctype html><meta charset="utf-8"><script>
-function receive(data) {
+function receive(data, name) {
     if (typeof data === "string") {
         if (data === "error") Setup.fail();
+        else if (data === "done") Setup.finish();
         else Setup.progress(data);
         return;
     }
-    const bytes = new Uint8Array(data);
-    for (let i = 0; i < bytes.length; i += 24576)
-        Setup.part(btoa(String.fromCharCode(...bytes.subarray(i, i + 24576))));
-    Setup.done();
+    for (let i = 0; i < data.length; i += 24576)
+        Setup.part(btoa(String.fromCharCode(...data.subarray(i, i + 24576))));
+    Setup.done(name);
 };
 </script><script src="pyodide.js"></script><script src="import.js"></script>

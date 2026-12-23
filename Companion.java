@@ -216,7 +216,8 @@ final class Companion implements DisplayManager.DisplayListener {
                 c.drawCircle(x,y,2*u,ink);
             } else {
                 text("Town Map",cx,cy-12*u,16,gold,true);
-                text(data[0]<0 ? "Find the map first" : data.length==5 ? "Start your adventure" :
+                text(data[0]<0 ? "Find the map first" : (data[4]&16)!=0 ? "Choose a game" :
+                     data.length==5 ? "Start your adventure" :
                      "Outside map area",cx,cy+12*u,12,cream,true);
             }
             if (zoom) { canvas=null; return; }
@@ -242,7 +243,7 @@ final class Companion implements DisplayManager.DisplayListener {
                 float step=(w-8*u)/5;
                 panel(8*u+i*step,h-50*u,step-8*u,42*u,active ? 0xff995337 : 0xff382c64);
                 String label = i==2 && data[3]==0 ? "Run off" : actions[i];
-                boolean blocked = (i==0 && (data[4]&8)==0) || ((i==2 || i==3) && (data[4]&4)!=0);
+                boolean blocked = (data[4]&16)!=0 || (i==0 && (data[4]&8)==0) || ((i==2 || i==3) && (data[4]&4)!=0);
                 text(label,4*u+(i+.5f)*step,h-29*u,13,blocked ? 0xffa5a1b8 : active ? gold : cream,true);
             }
             canvas = null;
@@ -281,6 +282,7 @@ final class Companion implements DisplayManager.DisplayListener {
                 return true;
             }
             if (pad || y<h-52*u || x<4*u || x>=w-4*u) return true;
+            if ((data[4]&16)!=0) return true;
             pressed=(int)((x-4*u)*5/(w-8*u));
             switch (pressed) {
             case 0: if ((data[4]&8)!=0) requests.getAndUpdate(v -> v|512); break;
