@@ -23,18 +23,8 @@ All Android versions, old and new, are on the Releases page here.
 [Obtainium](https://github.com/ImranR98/Obtainium) installs the app from this
 page and tells you when there is a new version.
 
-1. While this repo is private, add a GitHub token first (see below).
-2. In Obtainium, open **Add app** and enter `https://github.com/flyingpengz/saturnvalley-android` as the source URL.
-3. Tap **Add**, then **Install**. Continue from step 3 above to choose your ROM.
-
-#### GitHub token, only while this repo is private
-
-1. On GitHub, open [Tokens (classic)](https://github.com/settings/tokens) and generate a classic token with the **repo** scope and an expiration date.
-2. In Obtainium, open **Settings** and paste it into **GitHub access token**.
-
-This token can read and change every repo you have access to, so never share it.
-Delete it on GitHub when you stop using it. The repo's owner can use a
-fine-grained token for this repo instead, with **Contents** set to read-only.
+1. In Obtainium, open **Add app** and enter `https://github.com/flyingpengz/saturnvalley-android` as the source URL.
+2. Tap **Add**, then **Install**. Continue from step 3 above to choose your ROM.
 
 **Tested so far:** 0.5.1 installs, finishes setup and shows its second screen on
 an AYN Thor. The settings added in 0.5.2 have not run on a real device yet.

@@ -4,7 +4,7 @@
 
     git clone --recurse-submodules https://github.com/flyingpengz/saturnvalley-android.git
 
-You need access to both private repos. In an existing clone, run
+In an existing clone, run
 `git submodule update --init --recursive`.
 
 ## Where code goes
