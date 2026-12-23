@@ -5,7 +5,7 @@ own unmodified US EarthBound ROM. No ROM or save is included.
 
 This repo holds the Android app, its build scripts and its releases. The game
 itself lives in [saturnvalley](https://github.com/flyingpengz/saturnvalley),
-which is also the Windows version, and is included here as the `game` submodule.
+which also has the Windows, Mac and Linux versions, and is included here as the `game` submodule.
 
 ## Install
 

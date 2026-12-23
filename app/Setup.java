@@ -15,7 +15,7 @@ import java.security.MessageDigest;
 
 public final class Setup extends Activity {
     private static final String ORIGIN = "https://setup.invalid/";
-    // The packs setup must produce. Update these with ebtools (see README.md).
+    // The packs setup must produce. Update these with ebtools (see BUILDING.md).
     private enum Data {
         EARTHBOUND("assets.svpack", 3868269, "792d8fd80f115ab1fda2fa56931a59f94cbe247146b9dcaf67b2faa524339a87"),
         REDUX("redux.svpack", 5985051, "6ea27da47de2139cd4ceb7fc57366d60db55eceb4d1cf8f3a2336103f5cd9ef4");
