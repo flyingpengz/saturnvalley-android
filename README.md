@@ -85,6 +85,11 @@ A single folding display still uses the existing foldable layout. Firmware
 must expose a separate display that accepts Android Presentation windows.
 Check both screens on real hardware before claiming device compatibility.
 
+## Known limits
+
+- 64-bit devices only. Android TV is not set up yet.
+- The settings added in 0.5.2 and the foldable layouts have not run on a real device yet.
+
 ## More
 
 - [Building the app](BUILDING.md)
