@@ -1,18 +1,41 @@
 # SaturnValley for Android
 
-The Android app runs the same C game engine as the desktop port. SDL2 provides
-the Android activity, audio, rendering and gamepad events. The setup screen
-uses a local WebView running Pyodide to run the repository's Python asset
-extractor once. Only validated input is passed to the extractor. The app
-checks both resulting packs, EarthBound and MaternalBound Redux, against the
-Windows build's SHA-256 before replacing the local copies. The app has no Internet permission.
+EarthBound and MaternalBound Redux, running natively on Android. You need your
+own unmodified US EarthBound ROM. No ROM or save is included.
+
+This repo holds the Android app, its build scripts and its releases. The game
+itself lives in [saturnvalley](https://github.com/flyingpengz/saturnvalley),
+which is also the Windows version, and is included here as the `game` submodule.
+
+## Install
+
+1. Download **SaturnValley-Android.apk** from [Releases](https://github.com/flyingpengz/saturnvalley-android/releases/latest).
+2. Install it on Android 9 or newer (ARM64 or x86_64) with an up-to-date Android System WebView.
+3. Tap **Select EarthBound ROM**, choose your `.sfc` or `.smc` file, and keep the app open for a few minutes.
+
+Install updates over the app you have, so your saves stay. Uninstalling, clearing
+app data or going back to an older version deletes them.
+
+The app is the same one that was released in the saturnvalley repo up to 0.5.2,
+with the same signing key. New Android versions are released here.
+
+**Tested so far:** 0.5.1 installs, finishes setup and shows its second screen on
+an AYN Thor. The settings added in 0.5.2 have not run on a real device yet.
+
+## Playing
+
+Play in landscape. On nearly square foldable displays the controls sit below the
+game. On other phones they are see-through in the corners. Tap **Menu** for
+settings. Connect a controller over USB or Bluetooth and press a
+button to hide the touch controls. Its right stick click opens settings. Tap the
+screen to bring the touch controls back.
 
 ## Setup and repair
 
 Select your own unmodified US EarthBound ROM from the Android file picker.
 Keep the app open until the main menu starts. Once the EarthBound data
 verifies, the app skips setup. An update from 0.3.3 has no Redux data yet, so
-choosing Redux on the main menu asks for the ROM once. For a manual rebuild, save in game and open **F1 >
+choosing Redux on the main menu asks for the ROM once. For a manual rebuild, save in game and open **Menu >
 States > Setup & Repair**. Choose **Continue** to keep verified data or
 select the ROM again to rebuild it. Clearing app storage also removes saves.
 
@@ -21,7 +44,7 @@ where 0.3.3 put them. Change Game closes the game's process and starts a new
 one, because SDL cannot start twice in one process.
 
 Android's Back acts as Esc: it leaves a menu page and never closes a running
-game. Use F1 > Quit Game.
+game. Use Menu > Quit Game.
 
 ## Android settings
 
@@ -39,7 +62,7 @@ VSync is left out because Android always waits for the display.
 
 ## Dual-screen handhelds
 
-Open **F1 > Video > Dual screen**. The default is On for a new install on the
+Open **Menu > Video > Dual screen**. The default is On for a new install on the
 AYN Thor and Off elsewhere. The game stays on the
 display where you launched it. The first available secondary Android
 presentation display shows the companion. This can also be an external monitor.
@@ -52,7 +75,7 @@ Turn the setting off if you do not want party information on that display.
 - Goods opens the regular inventory during free movement. States opens the
   existing save and load menu on the game display. Menu opens settings.
 - FF toggles fast-forward. In Redux, hold Run to run. In EarthBound, Run follows
-  **F1 > Enhancements > Run button**.
+  **Menu > Enhancements > Run button**.
   Choose Hold or Toggle there. Tap Touch pad for the full controls and
   Party to return. Shortcuts require a touch-capable second display.
 - The main display keeps controller focus. Disconnect the second display
@@ -62,44 +85,8 @@ A single folding display still uses the existing foldable layout. Firmware
 must expose a separate display that accepts Android Presentation windows.
 Check both screens on real hardware before claiming device compatibility.
 
-## Build
+## More
 
-Use Python 3.12+, JDK 17, CMake, Ninja, curl and a checkout with the tamp
-submodule initialized. Install the Android SDK platform 35, build-tools
-35.0.0 and NDK 27.2.12479018. Set ANDROID_HOME to the SDK root, and put
-Java, javac and jar on PATH. Set SV_KEYSTORE to a private PKCS12 file with
-one signing key and SV_KEY_PASSWORD to its password for this session only.
-Use a separate key for development. Keep signing materials outside Git.
-Set SV_REDUX_BPS to Patches/MaternalBound-Redux.bps from the pinned upstream
-checkout. The script checks its hash. When ebtools changes a pack, update the
-sizes and hashes at the top of Setup.java.
-
-Run from the repository root, giving the script a private, empty workspace
-outside the checkout on first use. Keep its assets directory dedicated to
-this build. The script downloads SDL2, Pyodide and Python wheels and verifies
-their hashes. No ROM or generated game pack is needed at build time.
-
-    python port/android/build.py /path/to/android-work
-
-The signed output is SaturnValley-Android.apk in the work directory.
-Install with adb install -r on a device using the same signing key.
-
-## QA
-
-- Select an original US ROM in Android's picker. Wait for the opening logo.
-  Cold start again and verify that setup is skipped.
-- At file select switch between 2520x1080 and 2184x1968 landscape displays.
-  Verify the cursor is preserved and the game stays above the unfolded controls.
-- Attach an Android gamepad. Test stick movement, R3, shoulder tabs and the
-  connected pad name under Controls. Disconnect and check touch returns.
-- Physical device checks still needed include speaker output, Bluetooth,
-  hinge transitions, backgrounding and save persistence across an app update.
-
-## Components
-
-- [SDL 2.32.10](https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10)
-- [Pyodide 0.27.7](https://github.com/pyodide/pyodide/tree/0.27.7)
-- [CPython](https://github.com/python/cpython/tree/3.12)
-- Pillow, PyYAML, Pydantic, pydantic-core, annotated-types and typing-extensions
-  come from the pinned Pyodide lock file. Their wheels are included in the APK.
-- See assets/licenses in the APK for engine and dependency notices.
+- [Building the app](BUILDING.md)
+- [How the app and the game code fit together](BUILDING.md#where-code-goes)
+- Licensed under the [GPLv3](LICENSE), like the game. Notices for the parts it uses are inside the APK.

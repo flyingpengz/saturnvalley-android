@@ -6,7 +6,9 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-here = Path(__file__).resolve().parent
+root = Path(__file__).resolve().parents[1]
+app = root / "app"
+game = root / "game"
 work = Path(sys.argv[1]).resolve()
 sdk = Path(os.environ["ANDROID_HOME"])
 tools = sdk / "build-tools/35.0.0"
@@ -26,13 +28,13 @@ with tempfile.TemporaryDirectory(dir=work) as tmp:
     classes = d / "classes"
     classes.mkdir()
     run("javac", "-encoding", "UTF-8", "--release", "8", "-cp", android, "-d", classes,
-        *here.glob("*.java"), *(sdl / "android-project/app/src/main/java").rglob("*.java"))
+        *app.glob("*.java"), *(sdl / "android-project/app/src/main/java").rglob("*.java"))
     run("jar", "cf", d / "app.jar", "-C", classes, ".")
     run("java", "-cp", tools / "lib/d8.jar", "com.android.tools.r8.D8", "--min-api", "28",
         "--lib", android, "--output", d, d / "app.jar")
     apk = d / "base.apk"
-    run(tools / ("aapt2"+ext), "compile", "--dir", here / "res", "-o", d / "res.zip")
-    run(tools / ("aapt2"+ext), "link", d / "res.zip", "-I", android, "--manifest", here / "AndroidManifest.xml", "-o", apk)
+    run(tools / ("aapt2"+ext), "compile", "--dir", app / "res", "-o", d / "res.zip")
+    run(tools / ("aapt2"+ext), "link", d / "res.zip", "-I", android, "--manifest", app / "AndroidManifest.xml", "-o", apk)
     with zipfile.ZipFile(apk, "a", zipfile.ZIP_DEFLATED) as z:
         z.write(d / "classes.dex", "classes.dex")
         for abi in ("arm64-v8a", "x86_64"):
@@ -40,18 +42,18 @@ with tempfile.TemporaryDirectory(dir=work) as tmp:
             for lib in (build / "libmain.so", build / "sdl/libSDL2.so"):
                 z.write(lib, f"lib/{abi}/{lib.name}")
         for name in ("index.html", "import.js"):
-            z.write(here / name, "assets/" + name)
+            z.write(app / name, "assets/" + name)
         for f in (work / "assets").iterdir():
             if f.suffix not in {".js", ".wasm", ".whl", ".json"} and f.name not in {"python_stdlib.zip", "setup.zip"}:
                 raise ValueError(f"Unexpected setup input: {f}")
             z.write(f, "assets/" + f.name)
-        z.write(here.parents[1] / "LICENSE", "assets/licenses/SaturnValley.txt")
+        z.write(game / "LICENSE", "assets/licenses/SaturnValley.txt")
         for name in ("LICENSE", "README.md"):
-            z.write(here.parents[1] / "third_party/MaternalBound-Redux" / name, "assets/licenses/MaternalBound-Redux-" + name)
+            z.write(game / "third_party/MaternalBound-Redux" / name, "assets/licenses/MaternalBound-Redux-" + name)
         z.write(sdl / "LICENSE.txt", "assets/licenses/SDL2.txt")
         for path, name in (("src/vendor/tamp/LICENSE", "tamp"), ("src/vendor/lakesnes/LICENSE.txt", "LakeSnes"),
                            ("port/unix/vendor/imgui/LICENSE.txt", "ImGui")):
-            z.write(here.parents[1] / path, "assets/licenses/" + name + ".txt")
+            z.write(game / path, "assets/licenses/" + name + ".txt")
         for name in ("python", "pyodide"):
             z.write(work / (name + "-license.txt"), "assets/licenses/" + name + ".txt")
         z.write(sdk / "ndk/27.2.12479018/NOTICE", "assets/licenses/Android-NDK.txt")

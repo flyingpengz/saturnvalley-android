@@ -1,0 +1,15 @@
+# Never commit ROMs, saves, game packs, signing files or builds
+*.sfc
+*.smc
+*.srm
+*.svpack
+*.p12
+*.jks
+*.keystore
+*.dpapi
+*.apk
+*.idsig
+*.so
+*.class
+__pycache__/
+build/
