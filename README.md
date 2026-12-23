@@ -112,8 +112,3 @@ Check both screens on real hardware before claiming device compatibility.
 - [Building the app](BUILDING.md)
 - [How the app and the game code fit together](BUILDING.md#where-code-goes)
 - Licensed under the [GPLv3](LICENSE), like the game. Notices for the parts it uses are inside the APK.
-
-## Support
-
-If you enjoy SaturnValley, you can support flyingpengz on
-[Ko-fi](https://ko-fi.com/flyingpengz).
