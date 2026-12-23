@@ -36,7 +36,7 @@ Turn the setting off if you do not want party information on that display.
 - On nearly square screens (the Thor's is 1240x1080) the party is above a
   bigger map, and Pad in the bottom row opens the touch pad.
 - Goods opens the regular inventory during free movement. States opens the
-  existing save and load menu on the game display. F1 opens settings.
+  existing save and load menu on the game display. Menu opens settings.
 - FF toggles fast-forward. Run follows **F1 > Enhancements > Run button**.
   Choose Hold or Toggle there. Tap Touch pad for the full controls and
   Party to return. Shortcuts require a touch-capable second display.

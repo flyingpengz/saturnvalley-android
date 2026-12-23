@@ -134,7 +134,7 @@ final class Companion implements DisplayManager.DisplayListener {
     private final class Dashboard extends View {
         private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Typeface bold = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD);
-        private final String[] actions = {"Goods", "States", "Run", "FF", "F1", "Pad"};
+        private final String[] actions = {"Goods", "States", "Run", "FF", "Menu", "Pad"};
         private final RectF rect = new RectF();
         private int[] data = {0,0,0,0,0};
         private Bitmap map;

@@ -21,14 +21,14 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
         if (companion != null) companion.update(status, map);
     }
     void syncControls() {
-        if (pad != null) pad.showControls(!selector && activeController < 0 && !companion.active());
+        if (pad != null) pad.showControls(!inMenu && activeController < 0 && !companion.active());
     }
     @Override protected void onResume() {
         super.onResume();
         if (companion != null) companion.resume();
     }
 
-    // These three are called by android_call() on the SDL thread.
+    // These are called by android_call() on the SDL thread.
     // Setup, from F1 or because Redux was chosen before its data was made.
     public void openSetup(boolean redux, String unused) {
         startActivity(new Intent(this, Setup.class).putExtra("repair", true).putExtra("redux", redux));
@@ -38,10 +38,11 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
         startActivity(new Intent(this, Setup.class).putExtra("relaunch", true)
             .putExtra("select", select).putExtra("game", game));
     }
-    // The main menu is touched directly, so the game's buttons stay hidden.
-    private volatile boolean selector;
-    public void selector(boolean on, String unused) {
-        selector = on;
+    // The main menu and F1 are touched directly. Hide the game's buttons, which
+    // also gives a menu the whole of a nearly square screen.
+    private volatile boolean inMenu;
+    public void menuShown(boolean on, String unused) {
+        inMenu = on;
         runOnUiThread(this::syncControls);
     }
     @Override protected String[] getArguments() {
@@ -122,9 +123,12 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int[] keys = {KEYCODE_DPAD_LEFT,KEYCODE_DPAD_RIGHT,KEYCODE_DPAD_UP,KEYCODE_DPAD_DOWN,
             KEYCODE_X,KEYCODE_Z,KEYCODE_C,KEYCODE_V,KEYCODE_Q,KEYCODE_E,KEYCODE_ENTER,KEYCODE_SHIFT_RIGHT,KEYCODE_F1,KEYCODE_SHIFT_LEFT,KEYCODE_TAB};
-        private final String[] labels = {"◀","▶","▲","▼","A","B","X","Y","L","R","START","SELECT","F1","RUN","FF"};
-        private final float[] xs = {1,3,2,2,-1,-2,-2,-3,1,-1,-3.6f,3.6f,-2.3f,2.3f,3.55f};
-        private final float[] ys = {-2,-2,-3,-1,-2,-1,-3,-2,0.8f,1.25f,-0.55f,-0.55f,1.25f,0.8f,0.8f};
+        private final String[] labels = {"","","","","A","B","X","Y","L","R","Start","Select","Menu","Run","FF"};
+        // Centre and half size of each button in pixels. The D-pad's four share one centre.
+        private final float[] cx = new float[keys.length], cy = new float[keys.length],
+                              rx = new float[keys.length], ry = new float[keys.length];
+        private final RectF rect = new RectF();
+        private final Path arrow = new Path();
         private int held;
         private final long[] pressedAt = new long[keys.length];
         Pad(android.content.Context context, boolean secondary) {
@@ -170,21 +174,42 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
             if (deck()) return Math.min(getWidth()/11.5f, (getHeight()-gameHeight)/3.9f);
             return Math.min(getWidth()/10f, getHeight()/6.7f);
         }
-        private final float[] positions = {1.25f,3.25f,2.25f,2.25f,-1.25f,-2.25f,-2.25f,-3.25f,
-                                     4.45f,-4.45f,-4.45f,4.45f,-4.45f,4.45f};
-        float x(int i) {
-            if (deck() && keys[i] == KEYCODE_TAB) return getWidth()/2f;
-            if (deck()) {
-                return (positions[i] < 0 ? getWidth() : 0) + positions[i]*unit();
-            }
-            return (xs[i]<0 ? getWidth() : 0) + xs[i]*unit();
+        private void put(int i, float x, float y, float halfWidth, float halfHeight) {
+            cx[i] = x;
+            cy[i] = y;
+            rx[i] = halfWidth*unit();
+            ry[i] = halfHeight*unit();
         }
-        float y(int i) {
-            if (deck()) {
-                float row = i < 8 ? ys[i]+2 : i < 10 ? -1 : i < 12 ? 1 : 0;
-                return (getHeight()+gameHeight)/2f + row*unit();
+        private void placeButtons() {
+            float u = unit(), w = getWidth(), h = getHeight(), mid = w/2;
+            boolean deck = deck();
+            // Below the game: one block under each thumb, shoulders above them
+            // and the rest between. Over the game: the corners.
+            float top = gameHeight + (h - gameHeight - 3.9f*u)/2;
+            float side = deck ? 1.95f*u : 2*u, thumb = deck ? top + 2.35f*u : h - 2*u, gap = deck ? .86f*u : u;
+            for (int i=0; i<4; ++i) put(i, side, thumb, .44f, 1.3f);
+            put(4, w-side+gap, thumb, .48f, .48f);
+            put(5, w-side, thumb+gap, .48f, .48f);
+            put(6, w-side, thumb-gap, .48f, .48f);
+            put(7, w-side-gap, thumb, .48f, .48f);
+            if (deck) {
+                float row = top + .55f*u;
+                put(8, side, row, .95f, .29f);
+                put(9, w-side, row, .95f, .29f);
+                put(10, mid+.98f*u, thumb, .85f, .27f);
+                put(11, mid-.98f*u, thumb, .85f, .27f);
+                put(12, mid+1.3f*u, row, .56f, .29f);
+                put(13, mid-1.3f*u, row, .56f, .29f);
+                put(14, mid, row, .56f, .29f);
+            } else {
+                put(8, u, .8f*u, .55f, .29f);
+                put(9, w-u, .8f*u, .55f, .29f);
+                put(10, w-4*u, h-.5f*u, .62f, .25f);
+                put(11, 4*u, h-.5f*u, .62f, .25f);
+                put(12, w-2.3f*u, .8f*u, .55f, .29f);
+                put(13, 2.3f*u, .8f*u, .55f, .29f);
+                put(14, 3.6f*u, .8f*u, .55f, .29f);
             }
-            return (ys[i]<0 ? getHeight() : 0) + ys[i]*unit();
         }
         void update(int value) {
             if (value == held) return;
@@ -206,43 +231,68 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
             held = value;
             invalidate();
         }
+        private void shape(Canvas c, float x, float y, float halfWidth, float halfHeight, float corner, float inset, int color) {
+            paint.setColor(color);
+            rect.set(x-halfWidth+inset, y-halfHeight+inset, x+halfWidth-inset, y+halfHeight-inset);
+            c.drawRoundRect(rect, corner-inset, corner-inset, paint);
+        }
         @Override protected void onDraw(Canvas c) {
-            if (!visible || unit() <= 0) return;
-            if (deck()) {
-                paint.setColor(0xff201940);
-                paint.setStyle(Paint.Style.FILL);
+            float u = unit();
+            if (!visible || u <= 0) return;
+            placeButtons();
+            boolean deck = deck();
+            final int cream = 0xffffeac3, face = 0xff382c64, down = 0xffa75a38;
+            paint.setStyle(Paint.Style.FILL);
+            if (deck) {
+                paint.setColor(0xff17132e);
                 c.drawRect(0, gameHeight, getWidth(), getHeight(), paint);
             }
-            for(int i=0; i<keys.length; ++i) {
-                float radius = unit() * (i==10 || i==11 ? .39f : .44f);
-                boolean down = (held & (1<<i)) != 0;
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(down ? 0xcc905538 : 0x60111129);
-                c.drawCircle(x(i),y(i),radius,paint);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(unit()*.02f);
-                paint.setColor(0xaaffefd5);
-                c.drawCircle(x(i),y(i),radius,paint);
-                paint.setStyle(Paint.Style.FILL);
-                paint.setTextSize(unit()*(i==10 || i==11 || i==13 ? .16f : .32f));
-                c.drawText(labels[i],x(i),y(i)-(paint.ascent()+paint.descent())/2,paint);
+            // Over the game the whole set is see-through.
+            else c.saveLayerAlpha(0, 0, getWidth(), getHeight(), 140);
+            float line = Math.max(2, u*.025f), arm = ry[0], half = rx[0], corner = .16f*u;
+            shape(c, cx[0], cy[0], arm, half, corner, 0, cream);
+            shape(c, cx[0], cy[0], half, arm, corner, 0, cream);
+            shape(c, cx[0], cy[0], arm, half, corner, line, face);
+            shape(c, cx[0], cy[0], half, arm, corner, line, face);
+            for (int i=0; i<4; ++i) {
+                float dx = i==0 ? -1 : i==1 ? 1 : 0, dy = i==2 ? -1 : i==3 ? 1 : 0;
+                float x = cx[i] + dx*arm*.68f, y = cy[i] + dy*arm*.68f, r = .17f*u;
+                paint.setColor((held & (1<<i)) != 0 ? 0xffff9d5c : cream);
+                arrow.reset();
+                arrow.moveTo(x+dx*r, y+dy*r);
+                arrow.lineTo(x-dx*r*.6f+dy*r, y-dy*r*.6f+dx*r);
+                arrow.lineTo(x-dx*r*.6f-dy*r, y-dy*r*.6f-dx*r);
+                arrow.close();
+                c.drawPath(arrow, paint);
             }
+            for (int i=4; i<keys.length; ++i) {
+                int color = (held & (1<<i)) != 0 ? down : i < 6 ? 0xff7a3f86 : i < 8 ? 0xff6a62ad : face;
+                shape(c, cx[i], cy[i], rx[i], ry[i], ry[i], 0, cream);
+                shape(c, cx[i], cy[i], rx[i], ry[i], ry[i], line, color);
+                paint.setColor(0xfffff5de);
+                paint.setTextSize(u*(i<8 ? .42f : i<10 ? .34f : .26f));
+                c.drawText(labels[i], cx[i], cy[i]-(paint.ascent()+paint.descent())/2, paint);
+            }
+            if (!deck) c.restore();
         }
         private int hit(float px, float py) {
-            float dx=(px-x(2))/unit(), dy=(py-y(0))/unit();
+            placeButtons();
+            float u = unit(), dx=(px-cx[0])/u, dy=(py-cy[0])/u;
+            for (int i=4; i<8; ++i)
+                if (Math.hypot(px-cx[i], py-cy[i]) < .6*u) return 1<<i;
+            for (int i=8; i<keys.length; ++i)
+                if (Math.abs(px-cx[i]) < rx[i]+.08*u && Math.abs(py-cy[i]) < ry[i]+.14*u) return 1<<i;
             if (Math.abs(dx)<1.55 && Math.abs(dy)<1.55) {
                 int mask=0;
                 if (Math.abs(dx)>.27 && Math.abs(dx)>.45*Math.abs(dy)) mask |= dx<0 ? 1 : 2;
                 if (Math.abs(dy)>.27 && Math.abs(dy)>.45*Math.abs(dx)) mask |= dy<0 ? 4 : 8;
                 return mask;
             }
-            for(int i=4;i<keys.length;++i)
-                if(Math.hypot(px-x(i),py-y(i)) < unit()*.57) return 1<<i;
             return 0;
         }
         @Override public boolean onTouchEvent(MotionEvent event) {
             int action = event.getActionMasked();
-            if (!secondary && (selector || companion.active())) return false;
+            if (!secondary && (inMenu || companion.active())) return false;
             if (!visible) {
                 showControls(true);
                 return true;
