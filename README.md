@@ -23,6 +23,20 @@ one, because SDL cannot start twice in one process.
 Android's Back acts as Esc: it leaves a menu page and never closes a running
 game. Use F1 > Quit Game.
 
+## Android settings
+
+- **Video > Second screen light** darkens the second screen: Full, Dim or Dimmer.
+- **Video > Screen refresh** can ask Android for 60 Hz. The game draws 60 frames
+  a second, so a 120 Hz screen only uses more battery.
+- **Audio > Other apps' audio** can pause music from other apps while you play.
+- **Audio > Sound buffer** set to Large helps if sound crackles. Sounds play
+  slightly later.
+- **Controls > Touch button size** and **Touch button look** change the on-screen
+  buttons. On a nearly square screen, Normal already fills the panel, so Large
+  looks the same.
+
+VSync is left out because Android always waits for the display.
+
 ## Dual-screen handhelds
 
 Open **F1 > Video > Dual screen**. The default is On for a new install on the
@@ -37,7 +51,8 @@ Turn the setting off if you do not want party information on that display.
   bigger map, and Pad in the bottom row opens the touch pad.
 - Goods opens the regular inventory during free movement. States opens the
   existing save and load menu on the game display. Menu opens settings.
-- FF toggles fast-forward. Run follows **F1 > Enhancements > Run button**.
+- FF toggles fast-forward. In Redux, hold Run to run. In EarthBound, Run follows
+  **F1 > Enhancements > Run button**.
   Choose Hold or Toggle there. Tap Touch pad for the full controls and
   Party to return. Shortcuts require a touch-capable second display.
 - The main display keeps controller focus. Disconnect the second display

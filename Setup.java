@@ -84,6 +84,7 @@ public final class Setup extends Activity {
         });
         root.addView(scene, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        fullScreen();
         prompt = redux ? "Select your EarthBound ROM once to add Redux.\nYour ROM and saves stay unchanged." :
             valid ? "Game data verified. Select a ROM to rebuild it,\nor continue with your current data." :
             exists ? "Game data needs repair. " + PICK + "\nYour ROM and saves stay unchanged." :
@@ -92,6 +93,17 @@ public final class Setup extends Activity {
             getSystemService(android.view.accessibility.AccessibilityManager.class);
         if (access.isEnabled()) status.setText(prompt);
         else status.post(typeText);
+    }
+
+    private void fullScreen() {
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY |
+            View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+    // The file picker and system dialogs bring the bars back.
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused && scene != null) fullScreen();
     }
 
     private String prompt;

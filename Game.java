@@ -5,6 +5,7 @@ import android.graphics.*;
 import android.os.Build;
 import android.os.Bundle;
 import android.hardware.input.InputManager;
+import android.media.*;
 import android.view.*;
 import org.libsdl.app.SDLActivity;
 import static android.view.KeyEvent.*;
@@ -25,6 +26,8 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
     }
     @Override protected void onResume() {
         super.onResume();
+        resumed = true;
+        holdAudio(true);
         if (companion != null) companion.resume();
     }
 
@@ -44,6 +47,46 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
     public void menuShown(boolean on, String unused) {
         inMenu = on;
         runOnUiThread(this::syncControls);
+    }
+
+    // Settings that Android carries out. Set on the UI thread.
+    private boolean redux, pauseOthers;
+    private int touchSize = 1, touchOpacity = 1, shade;
+    private AudioFocusRequest focus;
+    public void options(boolean reduxRuns, String text) {
+        String[] v = text.split(",");
+        runOnUiThread(() -> {
+            redux = reduxRuns;
+            touchSize = Integer.parseInt(v[0]);
+            touchOpacity = Integer.parseInt(v[1]);
+            shade = Integer.parseInt(v[2]);
+            pauseOthers = v[4].equals("1");
+            WindowManager.LayoutParams window = getWindow().getAttributes();
+            float rate = v[3].equals("1") ? 60 : 0; // 0 leaves it to Android
+            if (window.preferredRefreshRate != rate) {
+                window.preferredRefreshRate = rate;
+                getWindow().setAttributes(window);
+            }
+            if (pad != null) pad.optionsChanged();
+            if (companion != null) companion.applyOptions();
+            holdAudio(resumed);
+        });
+    }
+    // Redux runs while Y is held. EarthBound has the Run button option.
+    int runKey() { return redux ? KEYCODE_V : KEYCODE_SHIFT_LEFT; }
+    int secondScreenShade() { return shade == 0 ? 0 : shade == 1 ? 0x73000000 : 0xb3000000; }
+
+    private boolean resumed;
+    private void holdAudio(boolean on) {
+        AudioManager audio = getSystemService(AudioManager.class);
+        if (on && pauseOthers && focus == null) {
+            focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build()).build();
+            audio.requestAudioFocus(focus);
+        } else if (focus != null && !(on && pauseOthers)) {
+            audio.abandonAudioFocusRequest(focus);
+            focus = null;
+        }
     }
     @Override protected String[] getArguments() {
         return new String[]{"--fullscreen"};
@@ -113,6 +156,8 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
         if (isFinishing()) System.exit(0);
     }
     @Override protected void onPause() {
+        resumed = false;
+        holdAudio(false);
         if (companion != null) companion.pause();
         if (pad != null) pad.release();
         super.onPause();
@@ -143,6 +188,11 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
             held = 0;
             invalidate();
         }
+        void optionsChanged() {
+            update(0);
+            keys[13] = runKey();
+            invalidate();
+        }
         private boolean visible = true;
         private int gameHeight;
         private boolean deck() { return secondary || (visible && getHeight() > getWidth() * .78f); }
@@ -171,8 +221,9 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
             }
         }
         float unit() {
-            if (deck()) return Math.min(getWidth()/11.5f, (getHeight()-gameHeight)/3.9f);
-            return Math.min(getWidth()/10f, getHeight()/6.7f);
+            // Normal already fills the panel below the game.
+            if (deck()) return Math.min(getWidth()/11.5f, (getHeight()-gameHeight)/3.9f) * (touchSize == 0 ? .84f : 1);
+            return Math.min(getWidth()/10f, getHeight()/6.7f) * (touchSize == 0 ? .84f : touchSize == 1 ? 1 : 1.14f);
         }
         private void put(int i, float x, float y, float halfWidth, float halfHeight) {
             cx[i] = x;
@@ -248,7 +299,7 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
                 c.drawRect(0, gameHeight, getWidth(), getHeight(), paint);
             }
             // Over the game the whole set is see-through.
-            else c.saveLayerAlpha(0, 0, getWidth(), getHeight(), 140);
+            else c.saveLayerAlpha(0, 0, getWidth(), getHeight(), touchOpacity == 0 ? 80 : touchOpacity == 1 ? 140 : 225);
             float line = Math.max(2, u*.025f), arm = ry[0], half = rx[0], corner = .16f*u;
             shape(c, cx[0], cy[0], arm, half, corner, 0, cream);
             shape(c, cx[0], cy[0], half, arm, corner, 0, cream);

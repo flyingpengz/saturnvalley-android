@@ -17,6 +17,7 @@ final class Companion implements DisplayManager.DisplayListener {
     private Presentation window;
     private Dashboard dashboard;
     private Game.Pad controls;
+    private View shade;
     private final AtomicInteger requests = new AtomicInteger();
     private volatile boolean enabled;
     private volatile int cachedMap = -1;
@@ -67,6 +68,11 @@ final class Companion implements DisplayManager.DisplayListener {
         close();
     }
 
+    void applyOptions() {
+        if (shade != null) shade.setBackgroundColor(game.secondScreenShade());
+        if (controls != null) controls.optionsChanged();
+    }
+
     boolean active() { return window != null; }
     @Override public void onDisplayAdded(int id) { refresh(); }
     @Override public void onDisplayRemoved(int id) { refresh(); }
@@ -81,6 +87,7 @@ final class Companion implements DisplayManager.DisplayListener {
         if (dashboard != null) dashboard.release();
         controls = null;
         dashboard = null;
+        shade = null;
         if (old != null) {
             old.setOnDismissListener(null);
             old.dismiss();
@@ -116,6 +123,10 @@ final class Companion implements DisplayManager.DisplayListener {
                 controls.setVisibility(View.GONE);
                 frame.addView(dashboard, new FrameLayout.LayoutParams(-1,-1));
                 frame.addView(controls, new FrameLayout.LayoutParams(-1,-1));
+                // Darkens everything below it and lets touches through.
+                shade = new View(context);
+                frame.addView(shade, new FrameLayout.LayoutParams(-1,-1));
+                applyOptions();
                 next.setContentView(frame);
                 next.setOnDismissListener(dialog -> { if (window == next) close(); });
                 next.show();
@@ -141,6 +152,7 @@ final class Companion implements DisplayManager.DisplayListener {
         private int pressed = -1;
         private float w,h,u;
         private boolean pad, zoom, holdingRun;
+        private int runKey;
         // Nearly square screens, such as the AYN Thor's, put the party above a
         // bigger map and move the touch pad button to the bottom row.
         private boolean tall;
@@ -266,9 +278,8 @@ final class Companion implements DisplayManager.DisplayListener {
                     (i==3 && (data[4]&1)!=0) || (i==4 && (data[4]&4)!=0);
                 float step=(w-8*u)/buttons;
                 panel(8*u+i*step,h-50*u,step-8*u,42*u,active ? 0xff995337 : 0xff382c64);
-                String label = i==2 && data[3]==0 ? "Run off" : actions[i];
-                boolean blocked = (i==0 && (data[4]&8)==0) || ((i==2 || i==3) && (data[4]&4)!=0);
-                text(label,4*u+(i+.5f)*step,h-29*u,13,blocked ? 0xffa5a1b8 : active ? gold : cream,true);
+                                boolean blocked = (i==0 && (data[4]&8)==0) || (i==2 && data[3]==0) || ((i==2 || i==3) && (data[4]&4)!=0);
+                text(actions[i],4*u+(i+.5f)*step,h-29*u,13,blocked ? 0xffa5a1b8 : active ? gold : cream,true);
             }
             canvas = null;
         }
@@ -281,7 +292,7 @@ final class Companion implements DisplayManager.DisplayListener {
         }
 
         void release() {
-            if (holdingRun) Game.onNativeKeyUp(KEYCODE_SHIFT_LEFT);
+            if (holdingRun) Game.onNativeKeyUp(runKey);
             holdingRun = false;
             pressed=-1;
             invalidate();
@@ -321,11 +332,12 @@ final class Companion implements DisplayManager.DisplayListener {
             case 0: if ((data[4]&8)!=0) requests.getAndUpdate(v -> v|512); break;
             case 1: requests.getAndUpdate(v -> v|256); break;
             case 2:
-                if (data[3]==0) Toast.makeText(game,"Enable Run in F1 > Enhancements",Toast.LENGTH_SHORT).show();
+                if (data[3]==0) Toast.makeText(game,"Turn on Run button in Menu > Enhancements",Toast.LENGTH_SHORT).show();
                 else if (data[3]==2) requests.getAndUpdate(v -> v|2048);
                 else {
                     holdingRun=true;
-                    Game.onNativeKeyDown(KEYCODE_SHIFT_LEFT);
+                    runKey=game.runKey();
+                    Game.onNativeKeyDown(runKey);
                 }
                 break;
             case 3: requests.getAndUpdate(v -> v|1024); break;

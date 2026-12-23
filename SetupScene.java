@@ -110,6 +110,7 @@ final class SetupScene extends ViewGroup {
         for (int i=0;i<8;i++) box(c,-half,i*40,2*half,40,sky[i]);
         for (int i=0;i<half/5;i++) {
             int x=(i*173+tick/5)%(2*half)-half, y=(i*i*17+i*47)%230;
+            if (y>118 && y<200 && Math.abs(x)<262) continue; // keep the title clear
             box(c,x,y,3,3,0xffffdfb0);
             if ((i+tick/9)%9==0) {
                 box(c,x-3,y,9,3,0xfffff6cf);
