@@ -7,6 +7,19 @@ This repo holds the Android app, its build scripts and its releases. The game
 itself lives in [saturnvalley](https://github.com/flyingpengz/saturnvalley),
 which also has the Windows, Mac and Linux versions, and is included here as the `game` submodule.
 
+## Screenshots
+
+| On a phone | Settings |
+|---|---|
+| ![EarthBound in Twoson with see-through touch controls over the game](docs/images/phone.png) | ![The Audio tab of the settings menu, with the Android options for other apps' audio and sound buffer](docs/images/settings.png) |
+
+| On a foldable | Second screen |
+|---|---|
+| ![EarthBound in Onett with the touch controls below the game](docs/images/foldable.png) | ![The second screen, with the party's HP and PP, the Onett map and a row of shortcut buttons](docs/images/second-screen.png) |
+
+These pictures of version 0.5.2 were made on a PC from the app's own code, not
+taken on a device. The party's numbers and the map marker on the second screen are examples.
+
 ## Install
 
 1. Download **SaturnValley-Android.apk** from [Releases](https://github.com/flyingpengz/saturnvalley-android/releases/latest).
