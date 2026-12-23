@@ -16,8 +16,25 @@ which is also the Windows version, and is included here as the `game` submodule.
 Install updates over the app you have, so your saves stay. Uninstalling, clearing
 app data or going back to an older version deletes them.
 
-The app is the same one that was released in the saturnvalley repo up to 0.5.2,
-with the same signing key. New Android versions are released here.
+All Android versions, old and new, are on the Releases page here.
+
+### Install and update with Obtainium
+
+[Obtainium](https://github.com/ImranR98/Obtainium) installs the app from this
+page and tells you when there is a new version.
+
+1. While this repo is private, add a GitHub token first (see below).
+2. In Obtainium, open **Add app** and enter `https://github.com/flyingpengz/saturnvalley-android` as the source URL.
+3. Tap **Add**, then **Install**. Continue from step 3 above to choose your ROM.
+
+#### GitHub token, only while this repo is private
+
+1. On GitHub, open [Tokens (classic)](https://github.com/settings/tokens) and generate a classic token with the **repo** scope and an expiration date.
+2. In Obtainium, open **Settings** and paste it into **GitHub access token**.
+
+This token can read and change every repo you have access to, so never share it.
+Delete it on GitHub when you stop using it. The repo's owner can use a
+fine-grained token for this repo instead, with **Contents** set to read-only.
 
 **Tested so far:** 0.5.1 installs, finishes setup and shows its second screen on
 an AYN Thor. The settings added in 0.5.2 have not run on a real device yet.
