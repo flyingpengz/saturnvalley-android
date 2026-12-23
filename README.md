@@ -4,26 +4,37 @@ The Android app runs the same C game engine as the desktop port. SDL2 provides
 the Android activity, audio, rendering and gamepad events. The setup screen
 uses a local WebView running Pyodide to run the repository's Python asset
 extractor once. Only validated input is passed to the extractor. The app
-checks the resulting pack against the Windows build's SHA-256 before replacing
-the local copy. The app has no Internet permission.
+checks both resulting packs, EarthBound and MaternalBound Redux, against the
+Windows build's SHA-256 before replacing the local copies. The app has no Internet permission.
 
 ## Setup and repair
 
 Select your own unmodified US EarthBound ROM from the Android file picker.
-Keep the app open until the game starts. Once the installed data verifies,
-the app skips setup. For a manual rebuild, save in game and open **F1 >
+Keep the app open until the main menu starts. Once the EarthBound data
+verifies, the app skips setup. An update from 0.3.3 has no Redux data yet, so
+choosing Redux on the main menu asks for the ROM once. For a manual rebuild, save in game and open **F1 >
 States > Setup & Repair**. Choose **Continue** to keep verified data or
 select the ROM again to rebuild it. Clearing app storage also removes saves.
 
-## Dual-screen handhelds (0.3.3)
+Redux keeps its save, settings and states in files/redux. EarthBound's stay
+where 0.3.3 put them. Change Game closes the game's process and starts a new
+one, because SDL cannot start twice in one process.
 
-Open **F1 > Video > Dual screen**. The default is Off. The game stays on the
+Android's Back acts as Esc: it leaves a menu page and never closes a running
+game. Use F1 > Quit Game.
+
+## Dual-screen handhelds
+
+Open **F1 > Video > Dual screen**. The default is On for a new install on the
+AYN Thor and Off elsewhere. The game stays on the
 display where you launched it. The first available secondary Android
 presentation display shows the companion. This can also be an external monitor.
 Turn the setting off if you do not want party information on that display.
 
 - The party panel shows HP and PP. Receive the Town Map in game to see the
   local map, signs and current sector marker. Tap the map to expand or return.
+- On nearly square screens (the Thor's is 1240x1080) the party is above a
+  bigger map, and Pad in the bottom row opens the touch pad.
 - Goods opens the regular inventory during free movement. States opens the
   existing save and load menu on the game display. F1 opens settings.
 - FF toggles fast-forward. Run follows **F1 > Enhancements > Run button**.
@@ -44,6 +55,9 @@ submodule initialized. Install the Android SDK platform 35, build-tools
 Java, javac and jar on PATH. Set SV_KEYSTORE to a private PKCS12 file with
 one signing key and SV_KEY_PASSWORD to its password for this session only.
 Use a separate key for development. Keep signing materials outside Git.
+Set SV_REDUX_BPS to Patches/MaternalBound-Redux.bps from the pinned upstream
+checkout. The script checks its hash. When ebtools changes a pack, update the
+sizes and hashes at the top of Setup.java.
 
 Run from the repository root, giving the script a private, empty workspace
 outside the checkout on first use. Keep its assets directory dedicated to

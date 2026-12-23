@@ -134,13 +134,18 @@ final class Companion implements DisplayManager.DisplayListener {
     private final class Dashboard extends View {
         private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Typeface bold = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD);
-        private final String[] actions = {"Goods", "States", "Run", "FF", "F1"};
+        private final String[] actions = {"Goods", "States", "Run", "FF", "F1", "Pad"};
         private final RectF rect = new RectF();
         private int[] data = {0,0,0,0,0};
         private Bitmap map;
         private int pressed = -1;
         private float w,h,u;
         private boolean pad, zoom, holdingRun;
+        // Nearly square screens, such as the AYN Thor's, put the party above a
+        // bigger map and move the touch pad button to the bottom row.
+        private boolean tall;
+        private int buttons;
+        private final RectF mapBox = new RectF();
 
         Dashboard(Context context) {
             super(context);
@@ -152,6 +157,10 @@ final class Companion implements DisplayManager.DisplayListener {
             w = width;
             h = height;
             u = Math.min(w/400f,h/260f);
+            tall = h > w*.7f;
+            buttons = tall ? 6 : 5;
+            if (tall) mapBox.set(8*u,72*u,w-8*u,h-58*u);
+            else mapBox.set(8*u,46*u,w*.51f-4*u,h-58*u);
             if (controls != null) {
                 FrameLayout.LayoutParams params = (FrameLayout.LayoutParams)controls.getLayoutParams();
                 params.topMargin = Math.round(44*u);
@@ -179,24 +188,32 @@ final class Companion implements DisplayManager.DisplayListener {
         @Override protected void onDraw(Canvas c) {
             canvas = c;
             int cream = 0xffffefd2, gold = 0xffffca79, mint = 0xff91edd3;
-            text("SaturnValley",12*u,22*u,18,gold,false);
-            panel(w-115*u,5*u,107*u,34*u,0xff473877);
-            text(pad ? "Party" : "Touch pad",w-61*u,22*u,13,cream,true);
+            if ((data[4]&16)!=0) { // the main menu
+                text("SaturnValley",w/2,h/2-13*u,24,gold,true);
+                text("Choose a game",w/2,h/2+15*u,13,cream,true);
+                canvas = null;
+                return;
+            }
+            if (pad || !tall) {
+                text("SaturnValley",12*u,22*u,18,gold,false);
+                panel(w-115*u,5*u,107*u,34*u,0xff473877);
+                text(pad ? "Party" : "Touch pad",w-61*u,22*u,13,cream,true);
+            }
             if (pad) { canvas=null; return; }
-            float top = 46*u, body = h-104*u, left = w*.51f;
-            panel(8*u,top,left-12*u,body,0xff231f43);
-            float cx = left/2+2*u, cy = top+body/2;
+            float mapW = mapBox.width(), mapH = mapBox.height();
+            panel(mapBox.left,mapBox.top,mapW,mapH,0xff231f43);
+            float cx = mapBox.centerX(), cy = mapBox.centerY();
             boolean available = data[0]>0 && data[0]==cachedMap && map!=null;
             if (!available) zoom = false;
             if (zoom) {
                 c.drawColor(0xff17132e);
-                left = w;
-                body = h;
+                mapW = w;
+                mapH = h;
                 cx = w/2;
                 cy = h/2;
             }
             if (available) {
-                float scale = Math.min((left-21*u)/256,(body-10*u)/224);
+                float scale = Math.min((mapW-9*u)/256,(mapH-10*u)/224);
                 rect.set(cx-128*scale,cy-112*scale,cx+128*scale,cy+112*scale);
                 ink.setColor(Color.WHITE);
                 ink.setFilterBitmap(false);
@@ -216,37 +233,51 @@ final class Companion implements DisplayManager.DisplayListener {
                 c.drawCircle(x,y,2*u,ink);
             } else {
                 text("Town Map",cx,cy-12*u,16,gold,true);
-                text(data[0]<0 ? "Find the map first" : (data[4]&16)!=0 ? "Choose a game" :
-                     data.length==5 ? "Start your adventure" :
+                text(data[0]<0 ? "Find the map first" : data.length==5 ? "Start your adventure" :
                      "Outside map area",cx,cy+12*u,12,cream,true);
             }
             if (zoom) { canvas=null; return; }
             {
-                float x=left+4*u, width=w-x-8*u;
+                float x = tall ? 8*u : mapBox.right+8*u, width=w-x-8*u;
+                float top = tall ? 8*u : mapBox.top, body = tall ? 58*u : mapBox.height();
                 panel(x,top,width,body,0xff231f43);
                 int members = (data.length-5)/9;
-                if (members==0) text("Party",x+width/2,cy,16,gold,true);
+                if (members==0) text("Party",x+width/2,top+body/2,16,gold,true);
                 float row = Math.min(60*u,(body-8*u)/Math.max(1,members));
                 for (int i=0;i<members;i++) {
                     int k=5+i*9;
                     StringBuilder name=new StringBuilder();
                     for (int j=0;j<5 && data[k+j]!=0;j++) name.append((char)data[k+j]);
+                    if (tall) {
+                        float column=x+10*u+i*(width-8*u)/Math.max(3,members);
+                        text(name.toString(),column,top+13*u,14,gold,false);
+                        text("HP "+data[k+5]+"/"+data[k+6],column,top+31*u,12,cream,false);
+                        text("PP "+data[k+7]+"/"+data[k+8],column,top+46*u,12,mint,false);
+                        continue;
+                    }
                     float y=top+4*u+row*i;
                     text(name.toString(),x+10*u,y+row*.28f,14,gold,false);
                     text("HP "+data[k+5]+"/"+data[k+6],x+10*u,y+row*.69f,12,cream,false);
                     text("PP "+data[k+7]+"/"+data[k+8],x+width*.53f,y+row*.69f,12,mint,false);
                 }
             }
-            for (int i=0;i<5;i++) {
+            for (int i=0;i<buttons;i++) {
                 boolean active = i==pressed || (i==2 && (data[4]&2)!=0) ||
                     (i==3 && (data[4]&1)!=0) || (i==4 && (data[4]&4)!=0);
-                float step=(w-8*u)/5;
+                float step=(w-8*u)/buttons;
                 panel(8*u+i*step,h-50*u,step-8*u,42*u,active ? 0xff995337 : 0xff382c64);
                 String label = i==2 && data[3]==0 ? "Run off" : actions[i];
-                boolean blocked = (data[4]&16)!=0 || (i==0 && (data[4]&8)==0) || ((i==2 || i==3) && (data[4]&4)!=0);
+                boolean blocked = (i==0 && (data[4]&8)==0) || ((i==2 || i==3) && (data[4]&4)!=0);
                 text(label,4*u+(i+.5f)*step,h-29*u,13,blocked ? 0xffa5a1b8 : active ? gold : cream,true);
             }
             canvas = null;
+        }
+
+        private void togglePad() {
+            pad=!pad;
+            controls.release();
+            controls.setVisibility(pad ? VISIBLE : GONE);
+            invalidate();
         }
 
         void release() {
@@ -263,27 +294,29 @@ final class Companion implements DisplayManager.DisplayListener {
                 return true;
             }
             if (action!=MotionEvent.ACTION_DOWN) return true;
+            if ((data[4]&16)!=0) return true;
             float x=event.getX(), y=event.getY();
             if (zoom) {
                 zoom=false;
                 invalidate();
                 return true;
             }
-            if (y<44*u && x>w-120*u) {
-                pad=!pad;
-                controls.release();
-                controls.setVisibility(pad ? VISIBLE : GONE);
-                invalidate();
+            if ((pad || !tall) && y<44*u && x>w-120*u) {
+                togglePad();
                 return true;
             }
-            if (!pad && y>=46*u && y<h-58*u && x<w*.51f && data[0]>0) {
+            if (!pad && mapBox.contains(x,y) && data[0]>0) {
                 zoom=!zoom;
                 invalidate();
                 return true;
             }
             if (pad || y<h-52*u || x<4*u || x>=w-4*u) return true;
-            if ((data[4]&16)!=0) return true;
-            pressed=(int)((x-4*u)*5/(w-8*u));
+            int button=(int)((x-4*u)*buttons/(w-8*u));
+            if (button==5) {
+                togglePad();
+                return true;
+            }
+            pressed=button;
             switch (pressed) {
             case 0: if ((data[4]&8)!=0) requests.getAndUpdate(v -> v|512); break;
             case 1: requests.getAndUpdate(v -> v|256); break;
