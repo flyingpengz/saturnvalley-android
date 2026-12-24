@@ -125,6 +125,43 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
         }).start();
     }
 
+    // The achievements' web requests (sdl2_achievements_net.c), each on a thread
+    // of the game's. The status in two bytes and then the body, or null.
+    public byte[] web(String url, byte[] post, String agent) {
+        java.net.HttpURLConnection web = null;
+        try {
+            web = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            web.setConnectTimeout(10000);
+            web.setReadTimeout(15000);
+            web.setRequestProperty("User-Agent", agent);
+            if (post != null) {
+                web.setDoOutput(true);
+                web.setFixedLengthStreamingMode(post.length);
+                web.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+                try (java.io.OutputStream out = web.getOutputStream()) {
+                    out.write(post);
+                }
+            }
+            int status = web.getResponseCode();
+            java.io.ByteArrayOutputStream answer = new java.io.ByteArrayOutputStream();
+            answer.write(status >> 8);
+            answer.write(status);
+            try (java.io.InputStream in = status >= 400 ? web.getErrorStream() : web.getInputStream()) {
+                byte[] part = new byte[16384];
+                for (int n; in != null && (n = in.read(part)) > 0; ) {
+                    answer.write(part, 0, n);
+                    if (answer.size() > 8 << 20) return null;
+                }
+            }
+            return answer.toByteArray();
+        } catch (java.io.IOException e) {
+            return null;
+        } finally {
+            if (post != null) java.util.Arrays.fill(post, (byte) 0); // it can hold a password
+            if (web != null) web.disconnect();
+        }
+    }
+
     // Settings that Android carries out. Set on the UI thread.
     private boolean redux, pauseOthers, rewind;
     private int touchSize = 1, touchOpacity = 1, shade;
@@ -174,6 +211,7 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (mLayout == null) return;
+        org.libsdl.app.PrivateText.install(this);
         // The game reads these when SDL starts it, after this method.
         String game = getIntent().getStringExtra("game");
         if (game != null && !game.isEmpty()) nativeSetenv("SATURNVALLEY_ACTIVE", game);

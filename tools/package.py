@@ -60,7 +60,8 @@ with tempfile.TemporaryDirectory(dir=work) as tmp:
             z.write(game / "third_party/MaternalBound-Redux" / name, "assets/licenses/MaternalBound-Redux-" + name)
         z.write(sdl / "LICENSE.txt", "assets/licenses/SDL2.txt")
         for path, name in (("src/vendor/tamp/LICENSE", "tamp"), ("src/vendor/lakesnes/LICENSE.txt", "LakeSnes"),
-                           ("port/unix/vendor/imgui/LICENSE.txt", "ImGui")):
+                           ("port/unix/vendor/imgui/LICENSE.txt", "ImGui"),
+                           ("port/unix/vendor/rcheevos/LICENSE", "rcheevos")):
             z.write(game / path, "assets/licenses/" + name + ".txt")
         for name in ("python", "pyodide"):
             z.write(work / (name + "-license.txt"), "assets/licenses/" + name + ".txt")

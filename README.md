@@ -60,6 +60,10 @@ hold its right stick in to rewind. Tap the screen to bring the touch controls ba
   in-game save to a `.srm` file. **Import save** shows what is in a file and asks
   before it uses it. The save it replaces goes to **Save backups**. Save states
   don't move, and a randomizer adventure has no Export or Import.
+- **Achievements:** sign in to a free [RetroAchievements](https://retroachievements.org)
+  account in **Menu > More > Achievements**. They work in original EarthBound only,
+  not in Redux or the randomizer. This is the one thing the app uses the internet
+  for, and it sends nothing until you sign in.
 
 ## Setup and repair
 
