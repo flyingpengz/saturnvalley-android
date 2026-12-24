@@ -40,15 +40,22 @@ page and tells you when there is a new version.
 2. Tap **Add**, then **Install**. Continue from step 3 above to choose your ROM.
 
 **Tested so far:** 0.5.1 installs, finishes setup and shows its second screen on
-an AYN Thor. The settings added in 0.5.2 have not run on a real device yet.
+an AYN Thor. Everything added in 0.5.2 and 0.8.0 has not run on a real device yet.
 
 ## Playing
 
 Play in landscape. On nearly square foldable displays the controls sit below the
 game. On other phones they are see-through in the corners. Tap **Menu** for
 settings. Connect a controller over USB or Bluetooth and press a
-button to hide the touch controls. Its right stick click opens settings. Tap the
-screen to bring the touch controls back.
+button to hide the touch controls. Press its left stick to open settings, and
+hold its right stick in to rewind. Tap the screen to bring the touch controls back.
+
+- **Rewind:** hold **Rewind** on the touch controls. Turn it off in **Menu > Saves**,
+  and the button goes away.
+- **Randomizer:** open it from the main menu. It shuffles either game, or builds an
+  Ancient Cave. The question mark explains every option. In an adventure,
+  **Menu > More > Spoilers** shows what changed. Your own character pictures
+  can't be added on Android, only the 481 that come with the app.
 
 ## Setup and repair
 
@@ -56,7 +63,7 @@ Select your own unmodified US EarthBound ROM from the Android file picker.
 Keep the app open until the main menu starts. Once the EarthBound data
 verifies, the app skips setup. An update from 0.3.3 has no Redux data yet, so
 choosing Redux on the main menu asks for the ROM once. For a manual rebuild, save in game and open **Menu >
-States > Setup & Repair**. Choose **Continue** to keep verified data or
+More > Setup & Repair**. Choose **Continue** to keep verified data or
 select the ROM again to rebuild it. Clearing app storage also removes saves.
 
 Redux keeps its save, settings and states in files/redux. EarthBound's stay
@@ -95,7 +102,7 @@ Turn the setting off if you do not want party information on that display.
 - Goods opens the regular inventory during free movement. States opens the
   existing save and load menu on the game display. Menu opens settings.
 - FF toggles fast-forward. In Redux, hold Run to run. In EarthBound, Run follows
-  **Menu > Enhancements > Run button**.
+  **Menu > Controls > Run button**.
   Choose Hold or Toggle there. Tap Touch pad for the full controls and
   Party to return. Shortcuts require a touch-capable second display.
 - The main display keeps controller focus. Disconnect the second display
@@ -108,10 +115,12 @@ Check both screens on real hardware before claiming device compatibility.
 ## Known limits
 
 - 64-bit devices only. Android TV is not set up yet.
-- The settings added in 0.5.2 and the foldable layouts have not run on a real device yet.
+- Everything added in 0.5.2 and 0.8.0, and the foldable layouts, have not run on a real device yet.
+- Screenshots, adding your own characters and the new version notice are not in the Android app.
 
 ## More
 
 - [Building the app](BUILDING.md)
 - [How the app and the game code fit together](BUILDING.md#where-code-goes)
 - Licensed under the [GPLv3](LICENSE), like the game. Notices for the parts it uses are inside the APK.
+- The randomizer's characters come from [eb-randomizer](https://github.com/stochaztic/eb-randomizer) and its artists. The [full credits](https://github.com/flyingpengz/saturnvalley/blob/main/third_party/eb-randomizer/README.md) are in the APK too.

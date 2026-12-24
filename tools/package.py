@@ -47,6 +47,14 @@ with tempfile.TemporaryDirectory(dir=work) as tmp:
             if f.suffix not in {".js", ".wasm", ".whl", ".json"} and f.name not in {"python_stdlib.zip", "setup.zip"}:
                 raise ValueError(f"Unexpected setup input: {f}")
             z.write(f, "assets/" + f.name)
+        # The randomizer's characters (game/port/unix/platform/sdl2_characters.c)
+        artists = game / "third_party/eb-randomizer"
+        with zipfile.ZipFile(d / "characters.zip", "w", zipfile.ZIP_DEFLATED) as people:
+            for sheet in sorted((artists / "sprites").rglob("*.png")):
+                people.write(sheet, sheet.relative_to(artists).as_posix())
+        z.write(d / "characters.zip", "assets/characters.zip", zipfile.ZIP_STORED)
+        for name in ("LICENSE", "README.md"):
+            z.write(artists / name, "assets/licenses/eb-randomizer-" + name)
         z.write(game / "LICENSE", "assets/licenses/SaturnValley.txt")
         for name in ("LICENSE", "README.md"):
             z.write(game / "third_party/MaternalBound-Redux" / name, "assets/licenses/MaternalBound-Redux-" + name)

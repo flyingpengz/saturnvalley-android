@@ -1,5 +1,6 @@
 package com.flyingpengz.saturnvalley;
 
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.*;
 import android.os.Build;
@@ -7,6 +8,7 @@ import android.os.Bundle;
 import android.hardware.input.InputManager;
 import android.media.*;
 import android.view.*;
+import android.widget.*;
 import org.libsdl.app.SDLActivity;
 import static android.view.KeyEvent.*;
 
@@ -49,8 +51,28 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
         runOnUiThread(this::syncControls);
     }
 
+    // The randomizer's spoiler file, which no other app can open.
+    public void showText(boolean unused, String path) {
+        runOnUiThread(() -> {
+            try {
+                TextView text = new TextView(this);
+                text.setText(new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(path)), "UTF-8"));
+                text.setTypeface(Typeface.MONOSPACE);
+                text.setTextIsSelectable(true);
+                int edge = Math.round(16 * getResources().getDisplayMetrics().density);
+                text.setPadding(edge, edge, edge, edge);
+                ScrollView scroll = new ScrollView(this);
+                scroll.addView(text);
+                new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle("Spoilers").setView(scroll).setPositiveButton("Close", null).show();
+            } catch (java.io.IOException e) {
+                Toast.makeText(this, "Could not open the spoiler file", Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
     // Settings that Android carries out. Set on the UI thread.
-    private boolean redux, pauseOthers;
+    private boolean redux, pauseOthers, rewind;
     private int touchSize = 1, touchOpacity = 1, shade;
     private AudioFocusRequest focus;
     public void options(boolean reduxRuns, String text) {
@@ -61,6 +83,7 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
             touchOpacity = Integer.parseInt(v[1]);
             shade = Integer.parseInt(v[2]);
             pauseOthers = v[4].equals("1");
+            rewind = v[5].equals("1");
             WindowManager.LayoutParams window = getWindow().getAttributes();
             float rate = v[3].equals("1") ? 60 : 0; // 0 leaves it to Android
             if (window.preferredRefreshRate != rate) {
@@ -167,11 +190,13 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
         private final boolean secondary;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int[] keys = {KEYCODE_DPAD_LEFT,KEYCODE_DPAD_RIGHT,KEYCODE_DPAD_UP,KEYCODE_DPAD_DOWN,
-            KEYCODE_X,KEYCODE_Z,KEYCODE_C,KEYCODE_V,KEYCODE_Q,KEYCODE_E,KEYCODE_ENTER,KEYCODE_SHIFT_RIGHT,KEYCODE_F1,KEYCODE_SHIFT_LEFT,KEYCODE_TAB};
-        private final String[] labels = {"","","","","A","B","X","Y","L","R","Start","Select","Menu","Run","FF"};
+            KEYCODE_X,KEYCODE_Z,KEYCODE_C,KEYCODE_V,KEYCODE_Q,KEYCODE_E,KEYCODE_ENTER,KEYCODE_SHIFT_RIGHT,KEYCODE_F1,KEYCODE_SHIFT_LEFT,KEYCODE_TAB,KEYCODE_R};
+        private final String[] labels = {"","","","","A","B","X","Y","L","R","Start","Select","Menu","Run","FF","Rewind"};
         // Centre and half size of each button in pixels. The D-pad's four share one centre.
         private final float[] cx = new float[keys.length], cy = new float[keys.length],
                               rx = new float[keys.length], ry = new float[keys.length];
+        // Rewind, the last one, is there while it is on in the menu.
+        private int shown() { return keys.length - (rewind ? 0 : 1); }
         private final RectF rect = new RectF();
         private final Path arrow = new Path();
         private int held;
@@ -249,9 +274,11 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
                 put(9, w-side, row, .95f, .29f);
                 put(10, mid+.98f*u, thumb, .85f, .27f);
                 put(11, mid-.98f*u, thumb, .85f, .27f);
-                put(12, mid+1.3f*u, row, .56f, .29f);
-                put(13, mid-1.3f*u, row, .56f, .29f);
-                put(14, mid, row, .56f, .29f);
+                float step = rewind ? 1.24f*u : 1.3f*u, first = mid - step*(rewind ? 1.5f : 1);
+                put(13, first, row, .56f, .29f);
+                put(14, first+step, row, .56f, .29f);
+                put(15, first+2*step, row, .56f, .29f);
+                put(12, first+(rewind ? 3 : 2)*step, row, .56f, .29f);
             } else {
                 put(8, u, .8f*u, .55f, .29f);
                 put(9, w-u, .8f*u, .55f, .29f);
@@ -260,6 +287,7 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
                 put(12, w-2.3f*u, .8f*u, .55f, .29f);
                 put(13, 2.3f*u, .8f*u, .55f, .29f);
                 put(14, 3.6f*u, .8f*u, .55f, .29f);
+                put(15, w-3.6f*u, .8f*u, .55f, .29f);
             }
         }
         void update(int value) {
@@ -316,7 +344,7 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
                 arrow.close();
                 c.drawPath(arrow, paint);
             }
-            for (int i=4; i<keys.length; ++i) {
+            for (int i=4; i<shown(); ++i) {
                 int color = (held & (1<<i)) != 0 ? down : i < 6 ? 0xff7a3f86 : i < 8 ? 0xff6a62ad : face;
                 shape(c, cx[i], cy[i], rx[i], ry[i], ry[i], 0, cream);
                 shape(c, cx[i], cy[i], rx[i], ry[i], ry[i], line, color);
@@ -331,7 +359,7 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
             float u = unit(), dx=(px-cx[0])/u, dy=(py-cy[0])/u;
             for (int i=4; i<8; ++i)
                 if (Math.hypot(px-cx[i], py-cy[i]) < .6*u) return 1<<i;
-            for (int i=8; i<keys.length; ++i)
+            for (int i=8; i<shown(); ++i)
                 if (Math.abs(px-cx[i]) < rx[i]+.08*u && Math.abs(py-cy[i]) < ry[i]+.14*u) return 1<<i;
             if (Math.abs(dx)<1.55 && Math.abs(dy)<1.55) {
                 int mask=0;

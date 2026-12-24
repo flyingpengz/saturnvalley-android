@@ -332,7 +332,7 @@ final class Companion implements DisplayManager.DisplayListener {
             case 0: if ((data[4]&8)!=0) requests.getAndUpdate(v -> v|512); break;
             case 1: requests.getAndUpdate(v -> v|256); break;
             case 2:
-                if (data[3]==0) Toast.makeText(game,"Turn on Run button in Menu > Enhancements",Toast.LENGTH_SHORT).show();
+                if (data[3]==0) Toast.makeText(game,"Turn on Run button in Menu > Controls",Toast.LENGTH_SHORT).show();
                 else if (data[3]==2) requests.getAndUpdate(v -> v|2048);
                 else {
                     holdingRun=true;

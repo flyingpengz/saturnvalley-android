@@ -63,8 +63,11 @@ Install with adb install -r on a device using the same signing key.
   Cold start again and verify that setup is skipped.
 - At file select switch between 2520x1080 and 2184x1968 landscape displays.
   Verify the cursor is preserved and the game stays above the unfolded controls.
-- Attach an Android gamepad. Test stick movement, R3, shoulder tabs and the
+- Attach an Android gamepad. Test stick movement, L3 (menu), R3 (rewind), shoulder tabs and the
   connected pad name under Controls. Disconnect and check touch returns.
+- Hold Rewind on the touch controls, then turn it off in Menu > Saves and check the
+  button is gone.
+- Start a randomizer adventure, open Menu > More > Spoilers, and pick a character.
 - Physical device checks still needed include speaker output, Bluetooth,
   hinge transitions, backgrounding and save persistence across an app update.
 
