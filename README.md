@@ -39,8 +39,8 @@ page and tells you when there is a new version.
 1. In Obtainium, open **Add app** and enter `https://github.com/flyingpengz/saturnvalley-android` as the source URL.
 2. Tap **Add**, then **Install**. Continue from step 3 above to choose your ROM.
 
-**Tested so far:** 0.5.1 installs, finishes setup and shows its second screen on
-an AYN Thor. Everything added in 0.5.2 and 0.8.0 has not run on a real device yet.
+**Tested so far:** 0.9.0 runs on an AYN Thor with both screens. Phones and
+foldables have not been tested yet.
 
 ## Playing
 
@@ -120,7 +120,7 @@ Check both screens on real hardware before claiming device compatibility.
 ## Known limits
 
 - 64-bit devices only. Android TV is not set up yet.
-- Everything added in 0.5.2 and 0.8.0, and the foldable layouts, have not run on a real device yet.
+- The phone and foldable layouts have not been tested on a real device yet.
 - Screenshots, adding your own characters and the new version notice are not in the Android app.
 
 ## More
