@@ -85,6 +85,8 @@ game. Use Menu > Quit Game.
 - **Controls > Touch button size** and **Touch button look** change the on-screen
   buttons. On a nearly square screen, Normal already fills the panel, so Large
   looks the same.
+- **Controls > Rumble** is for SMAAAASH hits, knockouts and earthquakes. Turn it
+  off there.
 
 VSync is left out because Android always waits for the display.
 
@@ -100,8 +102,10 @@ Turn the setting off if you do not want party information on that display.
   local map, signs and current sector marker. Tap the map to expand or return.
 - On nearly square screens (the Thor's is 1240x1080) the party is beside a
   bigger map, and Pad in the bottom row opens the touch pad.
-- Goods opens the regular inventory during free movement. States opens the
-  existing save and load menu on the game display. Menu opens settings.
+- Goods, PSI and Equip open those menus while you walk around. The menu the game
+  has open, in battles and shops too, shows here as buttons. Tap one to choose
+  it, Back to leave, and Next to move text along.
+- States opens the existing save and load menu on the game display. Menu opens settings.
 - FF toggles fast-forward. In Redux, hold Run to run. In EarthBound, Run follows
   **Menu > Controls > Run button**.
   Choose Hold or Toggle there. Tap Touch pad for the full controls and

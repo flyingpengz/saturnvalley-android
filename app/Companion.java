@@ -24,6 +24,7 @@ final class Companion implements DisplayManager.DisplayListener {
     private volatile int cachedMap = -1;
     private boolean resumed;
     Art art;
+    private Menu menu;
 
     Companion(Game game) {
         this.game = game;
@@ -55,6 +56,14 @@ final class Companion implements DisplayManager.DisplayListener {
             }
             dashboard.data = data;
             dashboard.invalidate();
+        });
+    }
+
+    void updateMenu(boolean back, String text) {
+        game.runOnUiThread(() -> {
+            boolean before = menu != null && menu.items.length > 0;
+            menu = new Menu(back, text);
+            if (dashboard != null) dashboard.menuChanged(before);
         });
     }
 
@@ -154,6 +163,26 @@ final class Companion implements DisplayManager.DisplayListener {
         }
     }
 
+    /** The menu the game has open, as send_menu() in android_companion.c writes it. */
+    private static final class Menu {
+        static final int NONE = 0, LIST = 1, WHO = 2, FOE = 3, TEXT = 4; // TouchMenuKind
+        static final int BACK = 254, NEXT = 253; // sdl2_touch_menu.h
+        final int kind, current, number;
+        final boolean back;
+        final String title;
+        final String[] items;
+
+        Menu(boolean back, String text) {
+            String[] lines = text.split("\n", -1), head = lines[0].split(" ");
+            this.back = back;
+            kind = Integer.parseInt(head[0]);
+            current = Integer.parseInt(head[1]);
+            number = Integer.parseInt(head[2]);
+            title = kind==WHO ? "Who?" : kind==FOE ? "Which enemy?" : lines[1];
+            items = Arrays.copyOfRange(lines, 2, lines.length);
+        }
+    }
+
     /** The game's letters, window frame and party, as android_companion.c lays them out. */
     static final class Art {
         private static final int LETTERS = 95, FRAME_Y = 96, PEOPLE_Y = 120, PEOPLE_STEP = 40;
@@ -236,6 +265,8 @@ final class Companion implements DisplayManager.DisplayListener {
         private boolean pad, zoom, holdingRun;
         private int runKey;
         private final RectF mapBox = new RectF(), moneyBox = new RectF(), partyBox = new RectF(), padBox = new RectF();
+        private final RectF psiBox = new RectF(), equipBox = new RectF(), menuBox = new RectF(), backBox = new RectF();
+        private int touched = -1; // the menu item under the finger
         private final Paint backdrop = new Paint();
 
         Dashboard(Context context) { super(context); }
@@ -253,6 +284,12 @@ final class Companion implements DisplayManager.DisplayListener {
             mapBox.set(left,gap,left+mapW,gap+mapH);
             moneyBox.set(left,mapBox.bottom+gap,mapBox.right,bottom);
             partyBox.set(mapBox.right+gap,gap,mapBox.right+gap+side,bottom);
+            float button = 46*p;
+            equipBox.set(mapBox.right-button,moneyBox.top,mapBox.right,bottom);
+            psiBox.set(equipBox.left-gap-button,moneyBox.top,equipBox.left-gap,bottom);
+            moneyBox.right = psiBox.left-gap;
+            menuBox.set(left,gap,mapBox.right,bottom);
+            backBox.set(menuBox.right-58*p,menuBox.top+4*p,menuBox.right-4*p,menuBox.top+30*p);
             padBox.set(w-80*p-gap,gap,w-gap,gap+32*p);
 
             Bitmap tile = Bitmap.createBitmap(new int[]{0xff1d1838,0xff17132e,0xff17132e,0xff1d1838},2,2,Bitmap.Config.ARGB_8888);
@@ -276,6 +313,73 @@ final class Companion implements DisplayManager.DisplayListener {
         private void button(String s,RectF box,int color) {
             art.frame(canvas,box,p,255);
             middle(s,box.centerX(),box.centerY()-8*p,color);
+        }
+
+        private long menuFrom; // when an open menu starts to take touches
+
+        void menuChanged(boolean before) {
+            touched = -1;
+            // One that opens where Next was must not take the taps meant for it.
+            if (!before && menu.items.length>0) menuFrom = android.os.SystemClock.uptimeMillis()+350;
+            invalidate();
+        }
+
+        private boolean menuShown() { return menu!=null && menu.items.length>0 && data.length>PARTY; }
+        private boolean textShown() { return menu!=null && menu.kind==Menu.TEXT && data.length>PARTY; }
+
+        private int columns() { return menu.items.length<=6 ? 1 : menu.items.length<=14 ? 2 : 3; }
+
+        private RectF itemBox(int i) {
+            int columns = columns(), rows = (menu.items.length+columns-1)/columns;
+            float top = menuBox.top+32*p, high = Math.min(30*p,(menuBox.bottom-5*p-top)/rows);
+            float wide = (menuBox.width()-10*p)/columns, x = menuBox.left+5*p+i%columns*wide, y = top+i/columns*high;
+            rect.set(Math.round(x),Math.round(y),Math.round(x+wide),Math.round(y+high));
+            return rect;
+        }
+
+        private void drawMenu() {
+            art.frame(canvas,menuBox,p,255);
+            left(menu.title,menuBox.left+12*p,menuBox.top+9*p,GOLD);
+            if (menu.back) button("Back",backBox,touched==Menu.BACK ? GOLD : CREAM);
+            for (int i=0;i<menu.items.length;i++) {
+                RectF box = itemBox(i);
+                ink.setStyle(Paint.Style.FILL);
+                ink.setColor(i==touched ? 0xff5a4c9a : i==menu.current ? 0xff3d3370 : 0xff251f47);
+                canvas.drawRect(box.left+p,box.top+p,box.right-p,box.bottom-p,ink);
+                boolean worn = menu.items[i].startsWith("\u0001");
+                String s = worn ? menu.items[i].substring(1) : menu.items[i];
+                float room = box.width()-(worn ? 26 : 12)*p;
+                int size = p;
+                while (size>1 && art.width(s)*size>room) size--;
+                art.text(canvas,s,box.left+7*p,box.centerY()-8*size,size,i==menu.current ? GOLD : CREAM);
+                if (worn) right("E",box.right-6*p,box.centerY()-8*p,MINT);
+            }
+        }
+
+        private void pick(int item) {
+            touched = item;
+            int request = (item+1)<<16 | menu.number<<24;
+            requests.getAndUpdate(v -> v&0xffff | request);
+            invalidate();
+        }
+
+        /** Whether the touch was for the menu or text that is open. */
+        private boolean touchMenu(float x, float y) {
+            if (pad || (data[4]&4)!=0) return false;
+            if (textShown() && moneyBox.left<=x && x<equipBox.right && moneyBox.contains(moneyBox.left,y)) {
+                pick(Menu.NEXT);
+                return true;
+            }
+            if (!menuShown() || !menuBox.contains(x,y)) return false;
+            if (android.os.SystemClock.uptimeMillis()<menuFrom) return true;
+            if (menu.back && x>=backBox.left && y<backBox.bottom+p) pick(Menu.BACK);
+            else
+                for (int i=0;i<menu.items.length;i++)
+                    if (itemBox(i).contains(x,y)) {
+                        pick(i);
+                        break;
+                    }
+            return true;
         }
 
         private boolean mapReady() { return data[0]>0 && data[0]==cachedMap && map!=null; }
@@ -337,6 +441,7 @@ final class Companion implements DisplayManager.DisplayListener {
                 return;
             }
             boolean available = mapReady();
+            if (menuShown()) zoom = false;
             if (!available) zoom = false;
             if (zoom) {
                 int scale = Math.max(1,Math.min(w/256,h/224));
@@ -351,6 +456,12 @@ final class Companion implements DisplayManager.DisplayListener {
                 drawActions();
                 return;
             }
+            if (menuShown()) {
+                drawMenu();
+                drawParty();
+                drawActions();
+                return;
+            }
             art.frame(c,mapBox,p,255);
             if (available) drawMap(mapBox.left+6*p,mapBox.top+6*p,mapScale);
             else {
@@ -358,12 +469,20 @@ final class Companion implements DisplayManager.DisplayListener {
                 art.person(c,Art.MR_SATURN,x,y+4*p,2*p,255);
                 middle(data[0]<0 ? "No Town Map yet" : "This place is not on the map",x,y+12*p,CREAM);
             }
-            art.frame(c,moneyBox,p,255);
-            float line = 16*p, first = Math.round(moneyBox.centerY()-line);
-            left("On hand",moneyBox.left+12*p,first,GREY);
-            right("$"+data[5],moneyBox.right-12*p,first,CREAM);
-            left("In the bank",moneyBox.left+12*p,first+line,GREY);
-            right("$"+data[6],moneyBox.right-12*p,first+line,CREAM);
+            if (textShown()) {
+                rect.set(moneyBox.left,moneyBox.top,equipBox.right,moneyBox.bottom);
+                button("Next",rect,touched==Menu.NEXT ? GOLD : CREAM);
+            } else {
+                art.frame(c,moneyBox,p,255);
+                float line = 16*p, first = Math.round(moneyBox.centerY()-line), in = 9*p;
+                left("Hand",moneyBox.left+in,first,GREY);
+                right("$"+data[5],moneyBox.right-in,first,CREAM);
+                left("Bank",moneyBox.left+in,first+line,GREY);
+                right("$"+data[6],moneyBox.right-in,first+line,CREAM);
+                boolean free = (data[4]&12)==8;
+                button("PSI",psiBox,!free || (data[4]&32)==0 ? GREY : CREAM);
+                button("Equip",equipBox,free ? CREAM : GREY);
+            }
             drawParty();
             drawActions();
         }
@@ -390,6 +509,7 @@ final class Companion implements DisplayManager.DisplayListener {
             if (holdingRun) Game.onNativeKeyUp(runKey);
             holdingRun = false;
             pressed=-1;
+            touched=-1;
             invalidate();
         }
 
@@ -410,6 +530,14 @@ final class Companion implements DisplayManager.DisplayListener {
             if (pad && padBox.contains(x,y)) {
                 togglePad();
                 return true;
+            }
+            if (touchMenu(x,y)) return true;
+            if (!pad && (data[4]&12)==8 && data.length>PARTY) {
+                int page = psiBox.contains(x,y) && (data[4]&32)!=0 ? 4096 : equipBox.contains(x,y) ? 8192 : 0;
+                if (page!=0) {
+                    requests.getAndUpdate(v -> v|page);
+                    return true;
+                }
             }
             if (!pad && mapBox.contains(x,y) && data[0]>0) {
                 zoom=!zoom;

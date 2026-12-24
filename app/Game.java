@@ -23,6 +23,18 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
     public void companionUpdate(int[] status, int[] map) {
         if (companion != null) companion.update(status, map);
     }
+    /** "strength ms", with the strength out of 100. */
+    public void rumble(boolean on, String text) {
+        android.os.Vibrator motor = getSystemService(android.os.Vibrator.class);
+        if (motor == null || !motor.hasVibrator()) return;
+        String[] parts = text.split(" ");
+        int strength = Integer.parseInt(parts[0]), ms = Integer.parseInt(parts[1]);
+        motor.vibrate(android.os.VibrationEffect.createOneShot(ms, motor.hasAmplitudeControl()
+            ? Math.max(1, strength * 255 / 100) : android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+    }
+    public void companionMenu(boolean back, String menu) {
+        if (companion != null) companion.updateMenu(back, menu);
+    }
     public void companionArt(int[] sizes, int[] pixels) {
         if (companion != null) companion.updateArt(sizes, pixels);
     }
