@@ -85,8 +85,8 @@ game. Use Menu > Quit Game.
 - **Controls > Touch button size** and **Touch button look** change the on-screen
   buttons. On a nearly square screen, Normal already fills the panel, so Large
   looks the same.
-- **Controls > Rumble** is for SMAAAASH hits, knockouts and earthquakes. Turn it
-  off there.
+- **Controls > Rumble** is for SMAAAASH hits, knockouts and earthquakes.
+  Choose Strong, Medium, Light or Off.
 
 VSync is left out because Android always waits for the display.
 
