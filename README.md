@@ -15,10 +15,10 @@ which also has the Windows, Mac and Linux versions, and is included here as the 
 
 | On a foldable | Second screen |
 |---|---|
-| ![EarthBound in Onett with the touch controls below the game](docs/images/foldable.png) | ![The second screen, with the party's HP and PP, the Onett map and a row of shortcut buttons](docs/images/second-screen.png) |
+| ![EarthBound in Onett with the touch controls below the game](docs/images/foldable.png) | ![The second screen, with the Onett map, the party's HP and PP, money and a row of shortcut buttons](docs/images/second-screen.png) |
 
-These pictures of version 0.5.2 were made on a PC from the app's own code, not
-taken on a device. The party's numbers and the map marker on the second screen are examples.
+The second screen was taken on an AYN Thor, with a character picked in the randomizer.
+The other pictures, of version 0.5.2, were made on a PC from the app's own code.
 
 ## Install
 
@@ -75,6 +75,7 @@ game. Use Menu > Quit Game.
 
 ## Android settings
 
+- **Video > Scaling** and **Aspect ratio** on Auto pick what suits your screen.
 - **Video > Second screen light** darkens the second screen: Full, Dim or Dimmer.
 - **Video > Screen refresh** can ask Android for 60 Hz. The game draws 60 frames
   a second, so a 120 Hz screen only uses more battery.
@@ -95,9 +96,9 @@ display where you launched it. The first available secondary Android
 presentation display shows the companion. This can also be an external monitor.
 Turn the setting off if you do not want party information on that display.
 
-- The party panel shows HP and PP. Receive the Town Map in game to see the
+- The party panel shows level, HP and PP, with your money below the map. Receive the Town Map in game to see the
   local map, signs and current sector marker. Tap the map to expand or return.
-- On nearly square screens (the Thor's is 1240x1080) the party is above a
+- On nearly square screens (the Thor's is 1240x1080) the party is beside a
   bigger map, and Pad in the bottom row opens the touch pad.
 - Goods opens the regular inventory during free movement. States opens the
   existing save and load menu on the game display. Menu opens settings.
