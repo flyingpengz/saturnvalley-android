@@ -141,6 +141,14 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
         if (getIntent().getBooleanExtra("select", false)) nativeSetenv("SATURNVALLEY_SELECT_ONCE", "1");
         String device = (Build.MANUFACTURER + " " + Build.MODEL + " " + Build.DEVICE).toLowerCase(java.util.Locale.ROOT);
         if (device.contains("ayn") && device.contains("thor")) nativeSetenv("SATURNVALLEY_TWO_SCREENS", "1");
+        // A 120 Hz screen can then drop to 60 and save battery.
+        if (Build.VERSION.SDK_INT >= 30) mSurface.getHolder().addCallback(new SurfaceHolder.Callback() {
+            @Override public void surfaceCreated(SurfaceHolder holder) {}
+            @Override public void surfaceDestroyed(SurfaceHolder holder) {}
+            @Override public void surfaceChanged(SurfaceHolder holder, int format, int w, int h) {
+                holder.getSurface().setFrameRate(60, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+            }
+        });
         companion = new Companion(this);
         pad = new Pad(this, false);
         getSystemService(InputManager.class).registerInputDeviceListener(this, null);
