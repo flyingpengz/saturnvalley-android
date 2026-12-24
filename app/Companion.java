@@ -7,6 +7,7 @@ import android.hardware.display.DisplayManager;
 import android.view.*;
 import android.widget.FrameLayout;
 import android.widget.Toast;
+import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicInteger;
 import static android.view.KeyEvent.*;
 
@@ -22,6 +23,7 @@ final class Companion implements DisplayManager.DisplayListener {
     private volatile boolean enabled;
     private volatile int cachedMap = -1;
     private boolean resumed;
+    Art art;
 
     Companion(Game game) {
         this.game = game;
@@ -45,12 +47,22 @@ final class Companion implements DisplayManager.DisplayListener {
     void update(int[] data, int[] pixels) {
         game.runOnUiThread(() -> {
             if (dashboard == null) return;
+            // Only the map's marker moves by itself.
+            if (pixels == null && Arrays.equals(data, dashboard.data) && !dashboard.mapReady()) return;
             if (pixels != null) {
                 dashboard.map = Bitmap.createBitmap(pixels, 256, 224, Bitmap.Config.ARGB_8888);
                 cachedMap = data[0];
             }
             dashboard.data = data;
             dashboard.invalidate();
+        });
+    }
+
+    void updateArt(int[] sizes, int[] pixels) {
+        game.runOnUiThread(() -> {
+            art = new Art(sizes, pixels);
+            if (dashboard != null) dashboard.invalidate();
+            if (controls != null) controls.invalidate();
         });
     }
 
@@ -142,146 +154,229 @@ final class Companion implements DisplayManager.DisplayListener {
         }
     }
 
-    private final class Dashboard extends View {
-        private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Typeface bold = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD);
-        private final String[] actions = {"Goods", "States", "Run", "FF", "Menu", "Pad"};
-        private final RectF rect = new RectF();
-        private int[] data = {0,0,0,0,0};
-        private Bitmap map;
-        private int pressed = -1;
-        private float w,h,u;
-        private boolean pad, zoom, holdingRun;
-        private int runKey;
-        // Nearly square screens, such as the AYN Thor's, put the party above a
-        // bigger map and move the touch pad button to the bottom row.
-        private boolean tall;
-        private int buttons;
-        private final RectF mapBox = new RectF();
+    /** The game's letters, window frame and party, as android_companion.c lays them out. */
+    static final class Art {
+        private static final int LETTERS = 95, FRAME_Y = 96, PEOPLE_Y = 120, PEOPLE_STEP = 40;
+        static final int MR_SATURN = 4;
+        private final Bitmap sheet;
+        private final int[] sizes;
+        private final Paint plain = new Paint(), tinted = new Paint();
+        private final Rect from = new Rect();
+        private final RectF to = new RectF();
+        private int tint;
 
-        Dashboard(Context context) {
-            super(context);
-            ink.setTypeface(bold);
-            setBackgroundColor(0xff17132e);
+        Art(int[] sizes, int[] pixels) {
+            this.sizes = sizes;
+            sheet = Bitmap.createBitmap(pixels, 256, pixels.length / 256, Bitmap.Config.ARGB_8888);
+            plain.setFilterBitmap(false);
+            tinted.setFilterBitmap(false);
         }
 
+        private static int letter(char ch) { return ch >= ' ' && ch <= '~' ? ch - ' ' : '?' - ' '; }
+
+        /** In the font's own pixels. */
+        int width(String s) {
+            int total = 0;
+            for (int i=0; i<s.length(); i++) total += sizes[letter(s.charAt(i))] + 1;
+            return Math.max(0, total - 1);
+        }
+
+        /** The letters are 16 pixels high, with p screen pixels for each. */
+        void text(Canvas c, String s, float x, float y, int p, int color) {
+            if (tint != color) {
+                tint = color;
+                tinted.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+            }
+            x = Math.round(x);
+            y = Math.round(y);
+            for (int i=0; i<s.length(); i++) {
+                int n = letter(s.charAt(i)), wide = sizes[n];
+                from.set(n%16*16, n/16*16, n%16*16+wide, n/16*16+16);
+                to.set(x, y, x+wide*p, y+16*p);
+                c.drawBitmap(sheet, from, to, tinted);
+                x += (wide+1)*p;
+            }
+        }
+
+        void frame(Canvas c, RectF box, int p, int alpha) {
+            plain.setAlpha(alpha);
+            float[] x = {box.left, box.left+8*p, box.right-8*p, box.right};
+            float[] y = {box.top, box.top+8*p, box.bottom-8*p, box.bottom};
+            int[] cut = {0, 8, 9, 17};
+            for (int j=0; j<3; j++)
+                for (int i=0; i<3; i++) {
+                    from.set(cut[i], FRAME_Y+cut[j], cut[i+1], FRAME_Y+cut[j+1]);
+                    to.set(x[i], y[j], x[i+1], y[j+1]);
+                    c.drawBitmap(sheet, from, to, plain);
+                }
+        }
+
+        /** Standing with the feet at the bottom. */
+        void person(Canvas c, int place, float middle, float bottom, int p, int alpha) {
+            int wide = sizes[LETTERS+2*place], high = sizes[LETTERS+2*place+1];
+            plain.setAlpha(alpha);
+            float left = Math.round(middle-wide*p/2f);
+            from.set(place*PEOPLE_STEP, PEOPLE_Y, place*PEOPLE_STEP+wide, PEOPLE_Y+high);
+            to.set(left, bottom-high*p, left+wide*p, bottom);
+            c.drawBitmap(sheet, from, to, plain);
+        }
+    }
+
+    private final class Dashboard extends View {
+        private static final int PARTY = 7, STRIDE = 11; // as in android_companion.c
+        private static final int CREAM = 0xffffefd2, GOLD = 0xffffca79, MINT = 0xff91edd3, GREY = 0xff8f8b9c, RED = 0xffff7b6b;
+        private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final String[] actions = {"Goods", "States", "Run", "FF", "Menu", "Pad"};
+        private final RectF rect = new RectF();
+        private int[] data = new int[PARTY];
+        private Bitmap map;
+        private int pressed = -1;
+        // One pixel of the letters and frames is p pixels on this display.
+        private int w,h,p=1,mapScale=1;
+        private boolean pad, zoom, holdingRun;
+        private int runKey;
+        private final RectF mapBox = new RectF(), moneyBox = new RectF(), partyBox = new RectF(), padBox = new RectF();
+        private final Paint backdrop = new Paint();
+
+        Dashboard(Context context) { super(context); }
+
+        // Laid out for the AYN Thor's 1240x1080 at four pixels for one. Other
+        // displays get the largest whole size that fits and share out the rest.
         @Override protected void onSizeChanged(int width,int height,int oldW,int oldH) {
             w = width;
             h = height;
-            u = Math.min(w/400f,h/260f);
-            tall = h > w*.7f;
-            buttons = tall ? 6 : 5;
-            if (tall) mapBox.set(8*u,72*u,w-8*u,h-58*u);
-            else mapBox.set(8*u,46*u,w*.51f-4*u,h-58*u);
+            p = Math.max(1,Math.min(w/310,h/262));
+            float gap = 2*p, bottom = h-34*p-gap;
+            mapScale = Math.max(1,(int)Math.min((w-3*gap-(98+12)*p)/256f,(bottom-2*gap-(44+12)*p)/224f));
+            float mapW = 256*mapScale+12*p, mapH = 224*mapScale+12*p;
+            float side = Math.min(w-3*gap-mapW,150*p), left = Math.round((w-mapW-gap-side)/2);
+            mapBox.set(left,gap,left+mapW,gap+mapH);
+            moneyBox.set(left,mapBox.bottom+gap,mapBox.right,bottom);
+            partyBox.set(mapBox.right+gap,gap,mapBox.right+gap+side,bottom);
+            padBox.set(w-80*p-gap,gap,w-gap,gap+32*p);
+
+            Bitmap tile = Bitmap.createBitmap(new int[]{0xff1d1838,0xff17132e,0xff17132e,0xff1d1838},2,2,Bitmap.Config.ARGB_8888);
+            BitmapShader checks = new BitmapShader(tile,Shader.TileMode.REPEAT,Shader.TileMode.REPEAT);
+            Matrix size = new Matrix();
+            size.setScale(16*p,16*p);
+            checks.setLocalMatrix(size);
+            backdrop.setShader(checks);
+            backdrop.setFilterBitmap(false);
             if (controls != null) {
                 FrameLayout.LayoutParams params = (FrameLayout.LayoutParams)controls.getLayoutParams();
-                params.topMargin = Math.round(44*u);
+                params.topMargin = 38*p;
                 controls.setLayoutParams(params);
             }
         }
 
-        private void panel(float x,float y,float width,float height,int color) {
-            rect.set(x,y,x+width,y+height);
-            ink.setColor(0xffffeac3);
-            canvas.drawRoundRect(rect,5*u,5*u,ink);
-            rect.inset(1.5f*u,1.5f*u);
-            ink.setColor(color);
-            canvas.drawRoundRect(rect,4*u,4*u,ink);
+        private Canvas canvas;
+        private void left(String s,float x,float y,int color) { art.text(canvas,s,x,y,p,color); }
+        private void right(String s,float x,float y,int color) { left(s,x-art.width(s)*p,y,color); }
+        private void middle(String s,float x,float y,int color) { left(s,x-art.width(s)*p/2f,y,color); }
+        private void button(String s,RectF box,int color) {
+            art.frame(canvas,box,p,255);
+            middle(s,box.centerX(),box.centerY()-8*p,color);
         }
 
-        private Canvas canvas;
-        private void text(String s,float x,float y,float size,int color,boolean center) {
-            ink.setColor(color);
-            ink.setTextSize(size*u);
-            ink.setTextAlign(center ? Paint.Align.CENTER : Paint.Align.LEFT);
-            canvas.drawText(s,x,y-(ink.ascent()+ink.descent())/2,ink);
+        private boolean mapReady() { return data[0]>0 && data[0]==cachedMap && map!=null; }
+
+        private void drawMap(float left,float top,int scale) {
+            rect.set(left,top,left+256*scale,top+224*scale);
+            ink.setColor(Color.WHITE);
+            ink.setFilterBitmap(false);
+            canvas.drawBitmap(map,null,rect,ink);
+            float x = left+data[1]*scale, y = top+data[2]*scale, u = .8f*p;
+            float phase = (android.os.SystemClock.uptimeMillis()%1500)/1500f;
+            ink.setStyle(Paint.Style.STROKE);
+            ink.setStrokeWidth(1.5f*u);
+            ink.setColor(Color.argb((int)(180*(1-phase)),255,255,255));
+            canvas.drawCircle(x,y,(6+phase*6)*u,ink);
+            ink.setStyle(Paint.Style.FILL);
+            ink.setColor(0xff241534);
+            canvas.drawCircle(x,y,6*u,ink);
+            ink.setColor(0xffff694b);
+            canvas.drawCircle(x,y,4.5f*u,ink);
+            ink.setColor(Color.WHITE);
+            canvas.drawCircle(x,y,2*u,ink);
+        }
+
+        private void drawParty() {
+            int members = (data.length-PARTY)/STRIDE;
+            float gap = 2*p, high = (partyBox.height()-3*gap)/4;
+            for (int i=0;i<4;i++) {
+                float top = Math.round(partyBox.top+i*(high+gap)), x = partyBox.left;
+                rect.set(x,top,partyBox.right,Math.round(top+high));
+                art.frame(canvas,rect,p,i<members ? 255 : 70);
+                if (i>=members) continue;
+                int k = PARTY+i*STRIDE, hp = data[k+5], most = data[k+6];
+                StringBuilder name = new StringBuilder();
+                for (int j=0;j<5 && data[k+j]!=0;j++) name.append((char)data[k+j]);
+                float line = 13*p, first = Math.round(rect.centerY()-22*p), end = partyBox.right-8*p;
+                art.person(canvas,i,x+19*p,first+27*p,p,hp==0 ? 90 : 255);
+                middle("Lv"+data[k+9],x+19*p,first+2*line,GREY);
+                left(name.toString(),x+34*p,first,GOLD);
+                left("HP",x+34*p,first+line,GREY);
+                right(hp+"/"+most,end,first+line,hp*5<=most ? RED : CREAM);
+                left("PP",x+34*p,first+2*line,GREY);
+                right(data[k+7]+"/"+data[k+8],end,first+2*line,MINT);
+            }
         }
 
         @Override protected void onDraw(Canvas c) {
             canvas = c;
-            int cream = 0xffffefd2, gold = 0xffffca79, mint = 0xff91edd3;
+            c.drawRect(0,0,w,h,backdrop);
+            if (art==null) return; // sent with the first update
             if ((data[4]&16)!=0) { // the main menu
-                text("SaturnValley",w/2,h/2-13*u,24,gold,true);
-                text("Choose a game",w/2,h/2+15*u,13,cream,true);
-                canvas = null;
+                art.person(c,Art.MR_SATURN,w/2f,h/2f+8*p,3*p,255);
+                middle("Choose a game",w/2f,h/2f+18*p,CREAM);
                 return;
             }
-            if (pad || !tall) {
-                text("SaturnValley",12*u,22*u,18,gold,false);
-                panel(w-115*u,5*u,107*u,34*u,0xff473877);
-                text(pad ? "Party" : "Touch pad",w-61*u,22*u,13,cream,true);
+            if (pad) {
+                left("SaturnValley",12*p,padBox.centerY()-8*p,GOLD);
+                button("Party",padBox,CREAM);
+                return;
             }
-            if (pad) { canvas=null; return; }
-            float mapW = mapBox.width(), mapH = mapBox.height();
-            panel(mapBox.left,mapBox.top,mapW,mapH,0xff231f43);
-            float cx = mapBox.centerX(), cy = mapBox.centerY();
-            boolean available = data[0]>0 && data[0]==cachedMap && map!=null;
+            boolean available = mapReady();
             if (!available) zoom = false;
             if (zoom) {
-                c.drawColor(0xff17132e);
-                mapW = w;
-                mapH = h;
-                cx = w/2;
-                cy = h/2;
+                int scale = Math.max(1,Math.min(w/256,h/224));
+                drawMap((w-256*scale)/2,(h-224*scale)/2,scale);
+                return;
             }
-            if (available) {
-                float scale = Math.min((mapW-9*u)/256,(mapH-10*u)/224);
-                rect.set(cx-128*scale,cy-112*scale,cx+128*scale,cy+112*scale);
-                ink.setColor(Color.WHITE);
-                ink.setFilterBitmap(false);
-                c.drawBitmap(map,null,rect,ink);
-                float x=rect.left+data[1]*scale, y=rect.top+data[2]*scale;
-                float phase=(android.os.SystemClock.uptimeMillis()%1500)/1500f;
-                ink.setStyle(Paint.Style.STROKE);
-                ink.setStrokeWidth(1.5f*u);
-                ink.setColor(Color.argb((int)(180*(1-phase)),255,255,255));
-                c.drawCircle(x,y,(6+phase*6)*u,ink);
-                ink.setStyle(Paint.Style.FILL);
-                ink.setColor(0xff241534);
-                c.drawCircle(x,y,6*u,ink);
-                ink.setColor(0xffff694b);
-                c.drawCircle(x,y,4.5f*u,ink);
-                ink.setColor(Color.WHITE);
-                c.drawCircle(x,y,2*u,ink);
-            } else {
-                text("Town Map",cx,cy-12*u,16,gold,true);
-                text(data[0]<0 ? "Find the map first" : data.length==5 ? "Start your adventure" :
-                     "Outside map area",cx,cy+12*u,12,cream,true);
+            if (data.length==PARTY) { // the title screen, or naming the party
+                rect.set(mapBox.left,mapBox.top,partyBox.right,partyBox.bottom);
+                art.frame(c,rect,p,255);
+                art.person(c,Art.MR_SATURN,rect.centerX(),rect.centerY()+4*p,3*p,255);
+                middle("Start your adventure",rect.centerX(),rect.centerY()+14*p,CREAM);
+                drawActions();
+                return;
             }
-            if (zoom) { canvas=null; return; }
-            {
-                float x = tall ? 8*u : mapBox.right+8*u, width=w-x-8*u;
-                float top = tall ? 8*u : mapBox.top, body = tall ? 58*u : mapBox.height();
-                panel(x,top,width,body,0xff231f43);
-                int members = (data.length-5)/9;
-                if (members==0) text("Party",x+width/2,top+body/2,16,gold,true);
-                float row = Math.min(60*u,(body-8*u)/Math.max(1,members));
-                for (int i=0;i<members;i++) {
-                    int k=5+i*9;
-                    StringBuilder name=new StringBuilder();
-                    for (int j=0;j<5 && data[k+j]!=0;j++) name.append((char)data[k+j]);
-                    if (tall) {
-                        float column=x+10*u+i*(width-8*u)/Math.max(3,members);
-                        text(name.toString(),column,top+13*u,14,gold,false);
-                        text("HP "+data[k+5]+"/"+data[k+6],column,top+31*u,12,cream,false);
-                        text("PP "+data[k+7]+"/"+data[k+8],column,top+46*u,12,mint,false);
-                        continue;
-                    }
-                    float y=top+4*u+row*i;
-                    text(name.toString(),x+10*u,y+row*.28f,14,gold,false);
-                    text("HP "+data[k+5]+"/"+data[k+6],x+10*u,y+row*.69f,12,cream,false);
-                    text("PP "+data[k+7]+"/"+data[k+8],x+width*.53f,y+row*.69f,12,mint,false);
-                }
+            art.frame(c,mapBox,p,255);
+            if (available) drawMap(mapBox.left+6*p,mapBox.top+6*p,mapScale);
+            else {
+                float x = mapBox.centerX(), y = mapBox.centerY();
+                art.person(c,Art.MR_SATURN,x,y+4*p,2*p,255);
+                middle(data[0]<0 ? "No Town Map yet" : "This place is not on the map",x,y+12*p,CREAM);
             }
-            for (int i=0;i<buttons;i++) {
+            art.frame(c,moneyBox,p,255);
+            float line = 16*p, first = Math.round(moneyBox.centerY()-line);
+            left("On hand",moneyBox.left+12*p,first,GREY);
+            right("$"+data[5],moneyBox.right-12*p,first,CREAM);
+            left("In the bank",moneyBox.left+12*p,first+line,GREY);
+            right("$"+data[6],moneyBox.right-12*p,first+line,CREAM);
+            drawParty();
+            drawActions();
+        }
+
+        private void drawActions() {
+            float gap = 2*p, step = (w-gap)/(float)actions.length;
+            for (int i=0;i<actions.length;i++) {
                 boolean active = i==pressed || (i==2 && (data[4]&2)!=0) ||
                     (i==3 && (data[4]&1)!=0) || (i==4 && (data[4]&4)!=0);
-                float step=(w-8*u)/buttons;
-                panel(8*u+i*step,h-50*u,step-8*u,42*u,active ? 0xff995337 : 0xff382c64);
-                                boolean blocked = (i==0 && (data[4]&8)==0) || (i==2 && data[3]==0) || ((i==2 || i==3) && (data[4]&4)!=0);
-                text(actions[i],4*u+(i+.5f)*step,h-29*u,13,blocked ? 0xffa5a1b8 : active ? gold : cream,true);
+                boolean blocked = (i==0 && (data[4]&8)==0) || (i==2 && data[3]==0) || ((i==2 || i==3) && (data[4]&4)!=0);
+                rect.set(Math.round(gap+i*step),h-34*p,Math.round((i+1)*step),h-gap);
+                button(actions[i],rect,blocked ? GREY : active ? GOLD : CREAM);
             }
-            canvas = null;
         }
 
         private void togglePad() {
@@ -312,7 +407,7 @@ final class Companion implements DisplayManager.DisplayListener {
                 invalidate();
                 return true;
             }
-            if ((pad || !tall) && y<44*u && x>w-120*u) {
+            if (pad && padBox.contains(x,y)) {
                 togglePad();
                 return true;
             }
@@ -321,8 +416,8 @@ final class Companion implements DisplayManager.DisplayListener {
                 invalidate();
                 return true;
             }
-            if (pad || y<h-52*u || x<4*u || x>=w-4*u) return true;
-            int button=(int)((x-4*u)*buttons/(w-8*u));
+            if (pad || y<h-36*p) return true;
+            int button=Math.max(0,Math.min(actions.length-1,(int)(x*actions.length/w)));
             if (button==5) {
                 togglePad();
                 return true;

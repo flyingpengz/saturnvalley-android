@@ -23,6 +23,9 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
     public void companionUpdate(int[] status, int[] map) {
         if (companion != null) companion.update(status, map);
     }
+    public void companionArt(int[] sizes, int[] pixels) {
+        if (companion != null) companion.updateArt(sizes, pixels);
+    }
     void syncControls() {
         if (pad != null) pad.showControls(!inMenu && activeController < 0 && !companion.active());
     }
@@ -324,7 +327,7 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
             paint.setStyle(Paint.Style.FILL);
             if (deck) {
                 paint.setColor(0xff17132e);
-                c.drawRect(0, gameHeight, getWidth(), getHeight(), paint);
+                if (!secondary) c.drawRect(0, gameHeight, getWidth(), getHeight(), paint);
             }
             // Over the game the whole set is see-through.
             else c.saveLayerAlpha(0, 0, getWidth(), getHeight(), touchOpacity == 0 ? 80 : touchOpacity == 1 ? 140 : 225);
@@ -350,7 +353,11 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
                 shape(c, cx[i], cy[i], rx[i], ry[i], ry[i], line, color);
                 paint.setColor(0xfffff5de);
                 paint.setTextSize(u*(i<8 ? .42f : i<10 ? .34f : .26f));
-                c.drawText(labels[i], cx[i], cy[i]-(paint.ascent()+paint.descent())/2, paint);
+                Companion.Art art = secondary && companion != null ? companion.art : null;
+                if (art != null) { // in the game's letters
+                    int scale = Math.max(1, Math.round(paint.getTextSize()/11));
+                    art.text(c, labels[i], cx[i]-art.width(labels[i])*scale/2f, cy[i]-8*scale, scale, 0xfffff5de);
+                } else c.drawText(labels[i], cx[i], cy[i]-(paint.ascent()+paint.descent())/2, paint);
             }
             if (!deck) c.restore();
         }
