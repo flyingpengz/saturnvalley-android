@@ -86,6 +86,45 @@ public final class Game extends SDLActivity implements InputManager.InputDeviceL
         });
     }
 
+    // Moving a save to or from another device. The game reads and writes
+    // transfer.srm. The answers are PICK_ in android_companion.c.
+    private static final int EXPORT = 71, IMPORT = 72;
+    private native void savePicked(int answer);
+    public void pickSave(boolean export, String name) {
+        runOnUiThread(() -> {
+            Intent pick = new Intent(export ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType(export ? "application/octet-stream" : "*/*");
+            if (export) pick.putExtra(Intent.EXTRA_TITLE, name);
+            try {
+                startActivityForResult(pick, export ? EXPORT : IMPORT);
+            } catch (android.content.ActivityNotFoundException e) {
+                savePicked(export ? 2 : 4);
+            }
+        });
+    }
+    @Override protected void onActivityResult(int request, int result, Intent intent) {
+        super.onActivityResult(request, result, intent);
+        if ((request != EXPORT && request != IMPORT) || result != RESULT_OK || intent == null || intent.getData() == null) return;
+        boolean export = request == EXPORT;
+        android.net.Uri picked = intent.getData();
+        java.io.File ours = new java.io.File(getFilesDir(), "transfer.srm");
+        new Thread(() -> {
+            boolean ok = false;
+            try (java.io.InputStream in = export ? new java.io.FileInputStream(ours) : getContentResolver().openInputStream(picked);
+                 java.io.OutputStream out = export ? getContentResolver().openOutputStream(picked, "wt") : new java.io.FileOutputStream(ours)) {
+                // A save is 8 KB. Anything longer is refused by the game.
+                byte[] data = new byte[65536];
+                int size = 0, n;
+                while (size < data.length && (n = in.read(data, size, data.length - size)) > 0) size += n;
+                out.write(data, 0, size);
+                ok = size > 0;
+            } catch (Exception e) {
+                android.util.Log.w("SaturnValley", "Could not copy the save", e);
+            }
+            savePicked(export ? ok ? 1 : 2 : ok ? 3 : 4);
+        }).start();
+    }
+
     // Settings that Android carries out. Set on the UI thread.
     private boolean redux, pauseOthers, rewind;
     private int touchSize = 1, touchOpacity = 1, shade;

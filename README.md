@@ -56,6 +56,10 @@ hold its right stick in to rewind. Tap the screen to bring the touch controls ba
   Ancient Cave. The question mark explains every option. In an adventure,
   **Menu > More > Spoilers** shows what changed. Your own character pictures
   can't be added on Android, only the 481 that come with the app.
+- **Move a save to another device:** **Menu > Saves > Export save** copies your last
+  in-game save to a `.srm` file. **Import save** shows what is in a file and asks
+  before it uses it. The save it replaces goes to **Save backups**. Save states
+  don't move, and a randomizer adventure has no Export or Import.
 
 ## Setup and repair
 
