@@ -255,17 +255,21 @@ final class Companion implements DisplayManager.DisplayListener {
         private static final int PARTY = 7, STRIDE = 11; // as in android_companion.c
         private static final int CREAM = 0xffffefd2, GOLD = 0xffffca79, MINT = 0xff91edd3, GREY = 0xff8f8b9c, RED = 0xffff7b6b;
         private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final String[] actions = {"Goods", "States", "Run", "FF", "Menu", "Pad"};
+        // The row of buttons: the game's own pages, or what More opens.
+        private static final int GOODS = 0, PSI = 1, EQUIP = 2, MORE = 3, STATES = 4, RUN = 5, FF = 6, PAD = 7, MENU = 8, CLOSE = 9;
+        private static final int NEXT = 10, BACK = 11;
+        private final String[] names = {"Goods", "PSI", "Equip", "More", "States", "Run", "FF", "Pad", "Menu", "Close", "Next", "Back"};
+        private final int[] shortcuts = {GOODS, PSI, EQUIP, MORE}, extras = {STATES, RUN, FF, PAD, MENU, CLOSE};
+        private final int[] onlyMore = {MORE}, nextOrMore = {NEXT, MORE}, backOrMore = {BACK, MORE};
         private final RectF rect = new RectF();
         private int[] data = new int[PARTY];
         private Bitmap map;
         private int pressed = -1;
         // One pixel of the letters and frames is p pixels on this display.
         private int w,h,p=1,mapScale=1;
-        private boolean pad, zoom, holdingRun;
+        private boolean pad, zoom, more, holdingRun;
         private int runKey;
-        private final RectF mapBox = new RectF(), moneyBox = new RectF(), partyBox = new RectF(), padBox = new RectF();
-        private final RectF psiBox = new RectF(), equipBox = new RectF(), menuBox = new RectF(), backBox = new RectF();
+        private final RectF mapBox = new RectF(), rowBox = new RectF(), partyBox = new RectF(), padBox = new RectF();
         private int touched = -1; // the menu item under the finger
         private final Paint backdrop = new Paint();
 
@@ -277,19 +281,15 @@ final class Companion implements DisplayManager.DisplayListener {
             w = width;
             h = height;
             p = Math.max(1,Math.min(w/310,h/262));
-            float gap = 2*p, bottom = h-34*p-gap;
-            mapScale = Math.max(1,(int)Math.min((w-3*gap-(98+12)*p)/256f,(bottom-2*gap-(44+12)*p)/224f));
-            float mapW = 256*mapScale+12*p, mapH = 224*mapScale+12*p;
-            float side = Math.min(w-3*gap-mapW,150*p), left = Math.round((w-mapW-gap-side)/2);
-            mapBox.set(left,gap,left+mapW,gap+mapH);
-            moneyBox.set(left,mapBox.bottom+gap,mapBox.right,bottom);
-            partyBox.set(mapBox.right+gap,gap,mapBox.right+gap+side,bottom);
-            float button = 46*p;
-            equipBox.set(mapBox.right-button,moneyBox.top,mapBox.right,bottom);
-            psiBox.set(equipBox.left-gap-button,moneyBox.top,equipBox.left-gap,bottom);
-            moneyBox.right = psiBox.left-gap;
-            menuBox.set(left,gap,mapBox.right,bottom);
-            backBox.set(menuBox.right-58*p,menuBox.top+4*p,menuBox.right-4*p,menuBox.top+30*p);
+            float gap = 2*p, row = 48*p;
+            mapScale = Math.max(1,(int)Math.min((w-3*gap-(98+12)*p)/256f,(h-3*gap-row-12*p)/224f));
+            float mapW = 256*mapScale+12*p, mapH = 224*mapScale+12*p, high = mapH+gap+row;
+            float side = Math.min(w-3*gap-mapW,150*p), left = Math.round((w-mapW-gap-side)/2), top = Math.round((h-high)/2);
+            mapBox.set(left,top,left+mapW,top+mapH);
+            rowBox.set(left,mapBox.bottom+gap,mapBox.right,top+high);
+            high = Math.max(high,232*p);
+            top = Math.round((h-high)/2);
+            partyBox.set(mapBox.right+gap,top,mapBox.right+gap+side,top+high);
             padBox.set(w-80*p-gap,gap,w-gap,gap+32*p);
 
             Bitmap tile = Bitmap.createBitmap(new int[]{0xff1d1838,0xff17132e,0xff17132e,0xff1d1838},2,2,Bitmap.Config.ARGB_8888);
@@ -310,42 +310,51 @@ final class Companion implements DisplayManager.DisplayListener {
         private void left(String s,float x,float y,int color) { art.text(canvas,s,x,y,p,color); }
         private void right(String s,float x,float y,int color) { left(s,x-art.width(s)*p,y,color); }
         private void middle(String s,float x,float y,int color) { left(s,x-art.width(s)*p/2f,y,color); }
+        /** A flat plate with its corners off, so that only the map and the party have frames. */
+        private void plate(RectF b,int color) {
+            ink.setStyle(Paint.Style.FILL);
+            ink.setColor(color);
+            canvas.drawRect(b.left+p,b.top,b.right-p,b.bottom,ink);
+            canvas.drawRect(b.left,b.top+p,b.right,b.bottom-p,ink);
+        }
         private void button(String s,RectF box,int color) {
-            art.frame(canvas,box,p,255);
+            plate(box,0xff2c2650);
             middle(s,box.centerX(),box.centerY()-8*p,color);
         }
 
-        private long menuFrom; // when an open menu starts to take touches
+        private long menuFrom, pagesFrom; // when an open menu, and Goods, PSI and Equip, start to take touches
+        private boolean hadText;
 
         void menuChanged(boolean before) {
             touched = -1;
             // One that opens where Next was must not take the taps meant for it.
-            if (!before && menu.items.length>0) menuFrom = android.os.SystemClock.uptimeMillis()+350;
+            long soon = android.os.SystemClock.uptimeMillis()+350;
+            if (!before && menu.items.length>0) menuFrom = soon;
+            if (hadText || before) pagesFrom = soon;
+            hadText = menu.kind==Menu.TEXT;
             invalidate();
         }
 
         private boolean menuShown() { return menu!=null && menu.items.length>0 && data.length>PARTY; }
         private boolean textShown() { return menu!=null && menu.kind==Menu.TEXT && data.length>PARTY; }
 
+        private boolean battle() { return (data[4]&64)!=0; }
+
         private int columns() { return menu.items.length<=6 ? 1 : menu.items.length<=14 ? 2 : 3; }
 
         private RectF itemBox(int i) {
             int columns = columns(), rows = (menu.items.length+columns-1)/columns;
-            float top = menuBox.top+32*p, high = Math.min(30*p,(menuBox.bottom-5*p-top)/rows);
-            float wide = (menuBox.width()-10*p)/columns, x = menuBox.left+5*p+i%columns*wide, y = top+i/columns*high;
+            float top = mapBox.top+30*p, high = Math.min(30*p,(mapBox.bottom-7*p-top)/rows);
+            float wide = (mapBox.width()-12*p)/columns, x = mapBox.left+6*p+i%columns*wide, y = top+i/columns*high;
             rect.set(Math.round(x),Math.round(y),Math.round(x+wide),Math.round(y+high));
             return rect;
         }
 
         private void drawMenu() {
-            art.frame(canvas,menuBox,p,255);
-            left(menu.title,menuBox.left+12*p,menuBox.top+9*p,GOLD);
-            if (menu.back) button("Back",backBox,touched==Menu.BACK ? GOLD : CREAM);
+            left(menu.title,mapBox.left+13*p,mapBox.top+9*p,GREY);
             for (int i=0;i<menu.items.length;i++) {
                 RectF box = itemBox(i);
-                ink.setStyle(Paint.Style.FILL);
-                ink.setColor(i==touched ? 0xff5a4c9a : i==menu.current ? 0xff3d3370 : 0xff251f47);
-                canvas.drawRect(box.left+p,box.top+p,box.right-p,box.bottom-p,ink);
+                if (i==touched || i==menu.current) plate(box,i==touched ? 0xff5a4c9a : 0xff3d3370);
                 boolean worn = menu.items[i].startsWith("\u0001");
                 String s = worn ? menu.items[i].substring(1) : menu.items[i];
                 float room = box.width()-(worn ? 26 : 12)*p;
@@ -363,22 +372,16 @@ final class Companion implements DisplayManager.DisplayListener {
             invalidate();
         }
 
-        /** Whether the touch was for the menu or text that is open. */
+        /** Whether the touch was for the menu that is open. */
         private boolean touchMenu(float x, float y) {
             if (pad || (data[4]&4)!=0) return false;
-            if (textShown() && moneyBox.left<=x && x<equipBox.right && moneyBox.contains(moneyBox.left,y)) {
-                pick(Menu.NEXT);
-                return true;
-            }
-            if (!menuShown() || !menuBox.contains(x,y)) return false;
+            if (!menuShown() || !mapBox.contains(x,y)) return false;
             if (android.os.SystemClock.uptimeMillis()<menuFrom) return true;
-            if (menu.back && x>=backBox.left && y<backBox.bottom+p) pick(Menu.BACK);
-            else
-                for (int i=0;i<menu.items.length;i++)
-                    if (itemBox(i).contains(x,y)) {
-                        pick(i);
-                        break;
-                    }
+            for (int i=0;i<menu.items.length;i++)
+                if (itemBox(i).contains(x,y)) {
+                    pick(i);
+                    break;
+                }
             return true;
         }
 
@@ -405,17 +408,14 @@ final class Companion implements DisplayManager.DisplayListener {
         }
 
         private void drawParty() {
-            int members = (data.length-PARTY)/STRIDE;
-            float gap = 2*p, high = (partyBox.height()-3*gap)/4;
-            for (int i=0;i<4;i++) {
-                float top = Math.round(partyBox.top+i*(high+gap)), x = partyBox.left;
-                rect.set(x,top,partyBox.right,Math.round(top+high));
-                art.frame(canvas,rect,p,i<members ? 255 : 70);
-                if (i>=members) continue;
+            int members = Math.min(4,(data.length-PARTY)/STRIDE);
+            art.frame(canvas,partyBox,p,255);
+            float line = 13*p, high = 44*p, x = partyBox.left, end = partyBox.right-9*p;
+            for (int i=0;i<members;i++) {
                 int k = PARTY+i*STRIDE, hp = data[k+5], most = data[k+6];
                 StringBuilder name = new StringBuilder();
                 for (int j=0;j<5 && data[k+j]!=0;j++) name.append((char)data[k+j]);
-                float line = 13*p, first = Math.round(rect.centerY()-22*p), end = partyBox.right-8*p;
+                float first = partyBox.top+7*p+i*high;
                 art.person(canvas,i,x+19*p,first+27*p,p,hp==0 ? 90 : 255);
                 middle("Lv"+data[k+9],x+19*p,first+2*line,GREY);
                 left(name.toString(),x+34*p,first,GOLD);
@@ -424,6 +424,12 @@ final class Companion implements DisplayManager.DisplayListener {
                 left("PP",x+34*p,first+2*line,GREY);
                 right(data[k+7]+"/"+data[k+8],end,first+2*line,MINT);
             }
+            if (battle()) return;
+            float money = partyBox.bottom-9*p-2*line-3*p;
+            left("Hand",x+9*p,money,GREY);
+            right("$"+data[5],end,money,CREAM);
+            left("Bank",x+9*p,money+line,GREY);
+            right("$"+data[6],end,money+line,CREAM);
         }
 
         @Override protected void onDraw(Canvas c) {
@@ -441,7 +447,7 @@ final class Companion implements DisplayManager.DisplayListener {
                 return;
             }
             boolean available = mapReady();
-            if (menuShown()) zoom = false;
+            if (menuShown() || battle()) zoom = false;
             if (!available) zoom = false;
             if (zoom) {
                 int scale = Math.max(1,Math.min(w/256,h/224));
@@ -449,52 +455,60 @@ final class Companion implements DisplayManager.DisplayListener {
                 return;
             }
             if (data.length==PARTY) { // the title screen, or naming the party
-                rect.set(mapBox.left,mapBox.top,partyBox.right,partyBox.bottom);
+                rect.set(mapBox.left,mapBox.top,partyBox.right,mapBox.bottom);
                 art.frame(c,rect,p,255);
                 art.person(c,Art.MR_SATURN,rect.centerX(),rect.centerY()+4*p,3*p,255);
                 middle("Start your adventure",rect.centerX(),rect.centerY()+14*p,CREAM);
-                drawActions();
+                drawRow();
                 return;
             }
-            if (menuShown()) {
-                drawMenu();
-                drawParty();
-                drawActions();
-                return;
-            }
-            art.frame(c,mapBox,p,255);
-            if (available) drawMap(mapBox.left+6*p,mapBox.top+6*p,mapScale);
-            else {
+            if (menuShown() || !battle()) art.frame(c,mapBox,p,255);
+            if (menuShown()) drawMenu();
+            else if (!battle() && available) drawMap(mapBox.left+6*p,mapBox.top+6*p,mapScale);
+            else if (!battle()) {
                 float x = mapBox.centerX(), y = mapBox.centerY();
                 art.person(c,Art.MR_SATURN,x,y+4*p,2*p,255);
                 middle(data[0]<0 ? "No Town Map yet" : "This place is not on the map",x,y+12*p,CREAM);
             }
-            if (textShown()) {
-                rect.set(moneyBox.left,moneyBox.top,equipBox.right,moneyBox.bottom);
-                button("Next",rect,touched==Menu.NEXT ? GOLD : CREAM);
-            } else {
-                art.frame(c,moneyBox,p,255);
-                float line = 16*p, first = Math.round(moneyBox.centerY()-line), in = 9*p;
-                left("Hand",moneyBox.left+in,first,GREY);
-                right("$"+data[5],moneyBox.right-in,first,CREAM);
-                left("Bank",moneyBox.left+in,first+line,GREY);
-                right("$"+data[6],moneyBox.right-in,first+line,CREAM);
-                boolean free = (data[4]&12)==8;
-                button("PSI",psiBox,!free || (data[4]&32)==0 ? GREY : CREAM);
-                button("Equip",equipBox,free ? CREAM : GREY);
-            }
             drawParty();
-            drawActions();
+            drawRow();
         }
 
-        private void drawActions() {
-            float gap = 2*p, step = (w-gap)/(float)actions.length;
-            for (int i=0;i<actions.length;i++) {
-                boolean active = i==pressed || (i==2 && (data[4]&2)!=0) ||
-                    (i==3 && (data[4]&1)!=0) || (i==4 && (data[4]&4)!=0);
-                boolean blocked = (i==0 && (data[4]&8)==0) || (i==2 && data[3]==0) || ((i==2 || i==3) && (data[4]&4)!=0);
-                rect.set(Math.round(gap+i*step),h-34*p,Math.round((i+1)*step),h-gap);
-                button(actions[i],rect,blocked ? GREY : active ? GOLD : CREAM);
+        private int[] row() {
+            return more ? extras : textShown() ? nextOrMore : menuShown() ? menu.back ? backOrMore : onlyMore :
+                data.length==PARTY || battle() ? onlyMore : shortcuts;
+        }
+
+        /** More is always in the corner, and Next and Back have the rest of the row. */
+        private RectF buttonBox(int[] row, int i) {
+            float gap = 2*p, x = data.length==PARTY ? partyBox.right-rowBox.width() : rowBox.left, y = rowBox.top;
+            if (row==extras) {
+                float wide = (rowBox.width()+gap)/3, high = (rowBox.height()+gap)/2;
+                rect.set(Math.round(x+i%3*wide),y+i/3*high,Math.round(x+(i%3+1)*wide-gap),y+(i/3+1)*high-gap);
+                return rect;
+            }
+            float wide = (rowBox.width()+gap)/4;
+            int from = row[i]==MORE ? 3 : i, to = row[i]==MORE ? 4 : row==shortcuts ? i+1 : 3;
+            rect.set(Math.round(x+from*wide),y,Math.round(x+to*wide-gap),rowBox.bottom);
+            return rect;
+        }
+
+        private boolean blocked(int button) {
+            switch (button) {
+            case GOODS: case EQUIP: return (data[4]&12)!=8;
+            case PSI: return (data[4]&44)!=40;
+            case RUN: return data[3]==0 || (data[4]&4)!=0;
+            case FF: return (data[4]&4)!=0;
+            default: return false;
+            }
+        }
+
+        private void drawRow() {
+            int[] row = row();
+            for (int i=0;i<row.length;i++) {
+                int b = row[i];
+                boolean active = b==pressed || (b==RUN && (data[4]&2)!=0) || (b==FF && (data[4]&1)!=0);
+                button(names[b],buttonBox(row,i),blocked(b) ? GREY : active ? GOLD : CREAM);
             }
         }
 
@@ -532,42 +546,57 @@ final class Companion implements DisplayManager.DisplayListener {
                 return true;
             }
             if (touchMenu(x,y)) return true;
-            if (!pad && (data[4]&12)==8 && data.length>PARTY) {
-                int page = psiBox.contains(x,y) && (data[4]&32)!=0 ? 4096 : equipBox.contains(x,y) ? 8192 : 0;
-                if (page!=0) {
-                    requests.getAndUpdate(v -> v|page);
-                    return true;
-                }
-            }
-            if (!pad && mapBox.contains(x,y) && data[0]>0) {
+            if (!pad && !battle() && mapBox.contains(x,y) && data[0]>0) {
                 zoom=!zoom;
                 invalidate();
                 return true;
             }
-            if (pad || y<h-36*p) return true;
-            int button=Math.max(0,Math.min(actions.length-1,(int)(x*actions.length/w)));
-            if (button==5) {
-                togglePad();
-                return true;
-            }
-            pressed=button;
-            switch (pressed) {
-            case 0: if ((data[4]&8)!=0) requests.getAndUpdate(v -> v|512); break;
-            case 1: requests.getAndUpdate(v -> v|256); break;
-            case 2:
+            if (pad) return true;
+            int[] row = row();
+            for (int i=0;i<row.length;i++)
+                if (buttonBox(row,i).contains(x,y)) {
+                    press(row[i]);
+                    break;
+                }
+            return true;
+        }
+
+        private void press(int button) {
+            if (button<=EQUIP && (blocked(button) || android.os.SystemClock.uptimeMillis()<pagesFrom)) return;
+            pressed = button;
+            switch (button) {
+            case GOODS: requests.getAndUpdate(v -> v|512); break;
+            case PSI: requests.getAndUpdate(v -> v|4096); break;
+            case EQUIP: requests.getAndUpdate(v -> v|8192); break;
+            case NEXT: if ((data[4]&4)==0) pick(Menu.NEXT); break;
+            case BACK: if ((data[4]&4)==0) pick(Menu.BACK); break;
+            case MORE: more = true; break;
+            case CLOSE: more = false; break;
+            case STATES:
+                more = false;
+                requests.getAndUpdate(v -> v|256);
+                break;
+            case RUN:
                 if (data[3]==0) Toast.makeText(game,"Turn on Run button in Menu > Controls",Toast.LENGTH_SHORT).show();
                 else if (data[3]==2) requests.getAndUpdate(v -> v|2048);
                 else {
-                    holdingRun=true;
-                    runKey=game.runKey();
+                    holdingRun = true;
+                    runKey = game.runKey();
                     Game.onNativeKeyDown(runKey);
                 }
                 break;
-            case 3: requests.getAndUpdate(v -> v|1024); break;
-            case 4: Game.onNativeKeyDown(KEYCODE_F1); Game.onNativeKeyUp(KEYCODE_F1); break;
+            case FF: requests.getAndUpdate(v -> v|1024); break;
+            case PAD:
+                more = false;
+                togglePad();
+                return;
+            case MENU:
+                more = false;
+                Game.onNativeKeyDown(KEYCODE_F1);
+                Game.onNativeKeyUp(KEYCODE_F1);
+                break;
             }
             invalidate();
-            return true;
         }
     }
 }
