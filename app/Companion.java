@@ -51,6 +51,7 @@ final class Companion implements DisplayManager.DisplayListener {
             if (pixels == null && Arrays.equals(data, dashboard.data) && !dashboard.mapReady()) return;
             if (pixels != null) {
                 dashboard.map = Bitmap.createBitmap(pixels, 256, 224, Bitmap.Config.ARGB_8888);
+                dashboard.border = border(pixels);
                 cachedMap = data[0];
             }
             dashboard.data = data;
@@ -77,6 +78,17 @@ final class Companion implements DisplayManager.DisplayListener {
             if (dashboard != null) dashboard.showFight(fights[next]);
             fightWaits.set(false);
         });
+    }
+
+    /** The checks around a map, to carry on past its edge, or null for a map without them. */
+    private static BitmapShader border(int[] map) {
+        int[] tile = new int[256];
+        for (int y=0;y<16;y++)
+            for (int x=0;x<16;x++) tile[y*16+x] = map[(y&7)*256+(x+(y&8))%16];
+        for (int y=0;y<224;y=y==7 ? 216 : y+1)
+            for (int x=0;x<256;x++)
+                if (map[y*256+x]!=tile[(y&15)*16+(x&15)]) return null;
+        return new BitmapShader(Bitmap.createBitmap(tile,16,16,Bitmap.Config.ARGB_8888),Shader.TileMode.REPEAT,Shader.TileMode.REPEAT);
     }
 
     void updateArt(int[] sizes, int[] pixels) {
@@ -255,6 +267,8 @@ final class Companion implements DisplayManager.DisplayListener {
         private final RectF rect = new RectF();
         private int[] data = new int[PARTY];
         private Bitmap map;
+        private BitmapShader border;
+        private final Matrix borderSize = new Matrix();
         private int pressed = -1;
         // One pixel of the letters and frames is p pixels on this display.
         private int w,h,p=1,mapScale=1;
@@ -278,7 +292,12 @@ final class Companion implements DisplayManager.DisplayListener {
             p = Math.max(1,Math.min(w/310,h/262));
             float gap = 2*p, row = 48*p;
             mapScale = Math.max(1,(int)Math.min((w-3*gap-(98+12)*p)/256f,(h-3*gap-row-12*p)/224f));
-            float mapW = 256*mapScale+12*p, mapH = 224*mapScale+12*p, high = mapH+gap+row;
+            float mapW = 256*mapScale+12*p, mapH = 224*mapScale+12*p;
+            // Up to the edges, with taller buttons and some room around the map.
+            float spare = Math.max(0,h-3*gap-row-mapH), taller = Math.min(spare,16*p);
+            row += taller;
+            mapH += Math.min(spare-taller,24*p);
+            float high = mapH+gap+row;
             float side = Math.min(w-3*gap-mapW,150*p), left = Math.round((w-mapW-gap-side)/2), top = Math.round((h-high)/2);
             mapBox.set(left,top,left+mapW,top+mapH);
             rowBox.set(left,mapBox.bottom+gap,mapBox.right,top+high);
@@ -429,7 +448,21 @@ final class Companion implements DisplayManager.DisplayListener {
                 return;
             }
             art.frame(c,mapBox,p,255);
-            if (available) drawMap(mapBox.left+6*p,mapBox.top+6*p,mapScale);
+            if (available) {
+                float x = mapBox.left+6*p, y = Math.round(mapBox.centerY()-112*mapScale);
+                if (border!=null) {
+                    borderSize.setScale(mapScale,mapScale);
+                    borderSize.postTranslate(x,y);
+                    border.setLocalMatrix(borderSize);
+                    ink.setStyle(Paint.Style.FILL);
+                    ink.setColor(Color.WHITE);
+                    ink.setFilterBitmap(false);
+                    ink.setShader(border);
+                    c.drawRect(x,mapBox.top+6*p,x+256*mapScale,mapBox.bottom-6*p,ink);
+                    ink.setShader(null);
+                }
+                drawMap(x,y,mapScale);
+            }
             else {
                 float x = mapBox.centerX(), y = mapBox.centerY();
                 art.person(c,Art.MR_SATURN,x,y+4*p,2*p,255);
