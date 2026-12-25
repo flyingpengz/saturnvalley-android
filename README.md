@@ -39,7 +39,7 @@ page and tells you when there is a new version.
 1. In Obtainium, open **Add app** and enter `https://github.com/flyingpengz/saturnvalley-android` as the source URL.
 2. Tap **Add**, then **Install**. Continue from step 3 above to choose your ROM.
 
-**Tested so far:** 0.9.1 Service Pack 1 runs on an AYN Thor with both screens. Phones and
+**Tested so far:** 0.9.3 runs on an AYN Thor with both screens. Phones and
 foldables have not been tested yet.
 
 ## Playing
@@ -52,7 +52,7 @@ hold its right stick in to rewind. Tap the screen to bring the touch controls ba
 
 - **Rewind:** hold **Rewind** on the touch controls. Turn it off in **Menu > Saves**,
   and the button goes away.
-- **Randomizer:** open it from the main menu. It shuffles either game, or builds an
+- **Randomizer:** open it from **Extra Modes** on the main menu. It shuffles either game, or builds an
   Ancient Cave. The question mark explains every option. In an adventure,
   **Menu > More > Spoilers** shows what changed. Your own character pictures
   can't be added on Android, only the 481 that come with the app.
