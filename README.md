@@ -39,7 +39,7 @@ page and tells you when there is a new version.
 1. In Obtainium, open **Add app** and enter `https://github.com/flyingpengz/saturnvalley-android` as the source URL.
 2. Tap **Add**, then **Install**. Continue from step 3 above to choose your ROM.
 
-**Tested so far:** 0.9.1 runs on an AYN Thor with both screens. Phones and
+**Tested so far:** 0.9.1 Service Pack 1 runs on an AYN Thor with both screens. Phones and
 foldables have not been tested yet.
 
 ## Playing
