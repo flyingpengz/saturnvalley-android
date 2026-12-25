@@ -439,11 +439,11 @@ final class Companion implements DisplayManager.DisplayListener {
                 drawMap((w-256*scale)/2,(h-224*scale)/2,scale);
                 return;
             }
-            if (data.length==PARTY) { // the title screen, or naming the party
+            if (data.length==PARTY) { // the title screen, naming the party, or between two bosses
                 rect.set(mapBox.left,mapBox.top,partyBox.right,mapBox.bottom);
                 art.frame(c,rect,p,255);
                 art.person(c,Art.MR_SATURN,rect.centerX(),rect.centerY()+4*p,3*p,255);
-                middle("Start your adventure",rect.centerX(),rect.centerY()+14*p,CREAM);
+                middle((data[4]&64)!=0 ? "Boss rush" : "Start your adventure",rect.centerX(),rect.centerY()+14*p,CREAM);
                 drawRow(fighting ? shortcuts : row());
                 return;
             }
