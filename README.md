@@ -108,9 +108,10 @@ Turn the setting off if you do not want party information on that display.
 
 - The party panel shows level, HP and PP, and your money. Receive the Town Map in game to see the
   local map, signs and current sector marker. Tap the map to expand or return.
-- Goods, PSI and Equip open those menus while you walk around.
-- In battle, the map and money make way for the party and the menu the game has open. That menu
-  shows here in shops too. Tap a choice, Back to leave, and Next to move text along.
+- Goods, PSI and Equip open those menus on the game display while you walk around. The second
+  screen itself stays as it is while you talk and use menus.
+- In battle, it shows the moving background of the fight, with States, FF, Pad and Menu along the
+  bottom.
 - More holds the other buttons. States opens the save and load menu on the game display, Menu
   opens settings, and Pad opens the full touch controls (Party returns).
 - FF, under More, toggles fast-forward. In Redux, hold Run to run. In EarthBound, Run follows
