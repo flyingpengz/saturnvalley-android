@@ -1,138 +1,173 @@
-# SaturnValley for Android
+<h1 align="center">SaturnValley for Android</h1>
 
-EarthBound and MaternalBound Redux, running natively on Android. You need your
-own unmodified US EarthBound ROM. No ROM or save is included.
+<p align="center">
+  <b>EarthBound, rebuilt to run natively on your phone, foldable or handheld.</b><br>
+  In widescreen, with touch controls, controller support, rewind, a randomizer and a second game built in.
+</p>
 
-This repo holds the Android app, its build scripts and its releases. The game
-itself lives in [saturnvalley](https://github.com/flyingpengz/saturnvalley),
-which also has the Windows, Mac and Linux versions, and is included here as the `game` submodule.
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#two-games">Two games</a> ·
+  <a href="#playing">Playing</a> ·
+  <a href="#dual-screen-handhelds">Dual screens</a> ·
+  <a href="#your-saves">Your saves</a> ·
+  <a href="#known-issues">Known issues</a>
+</p>
 
-## Screenshots
+![Ness and his friends in Threed on a phone, with see-through touch controls over the game](docs/images/phone.png)
 
-| On a phone | Settings |
-|---|---|
-| ![EarthBound in Twoson with see-through touch controls over the game](docs/images/phone.png) | ![The Audio tab of the settings menu, with the Android options for other apps' audio and sound buffer](docs/images/settings.png) |
+SaturnValley is a fan-made port of EarthBound, the 1995 Super Nintendo RPG. The game's code
+has been rewritten in C, so it runs as a normal Android app instead of inside an emulator.
+This is the Android version. For Windows, Mac and Linux, see
+[SaturnValley](https://github.com/flyingpengz/saturnvalley).
 
-| On a foldable | Second screen |
-|---|---|
-| ![EarthBound in Onett with the touch controls below the game](docs/images/foldable.png) | ![The second screen, with the Onett map, the party's HP and PP, money and a row of shortcut buttons](docs/images/second-screen.png) |
+**You need your own copy of EarthBound.** No ROM is included. The app builds the game from
+yours the first time you start it.
 
-The second screen was taken on an AYN Thor, with a character picked in the randomizer.
-The other pictures, of version 0.5.2, were made on a PC from the app's own code.
+*SaturnValley is unofficial. It is not affiliated with or endorsed by Nintendo.*
 
 ## Install
 
-1. Download **SaturnValley-Android.apk** from [Releases](https://github.com/flyingpengz/saturnvalley-android/releases/latest).
-2. Install it on Android 9 or newer (ARM64 or x86_64) with an up-to-date Android System WebView.
-3. Tap **Select EarthBound ROM**, choose your `.sfc` or `.smc` file, and keep the app open for a few minutes.
+You need:
 
-Install updates over the app you have, so your saves stay. Uninstalling, clearing
-app data or going back to an older version deletes them.
+- **Android 9 or later** on a 64-bit device, with an up-to-date Android System WebView
+- an unmodified **EarthBound (USA)** ROM, as a `.sfc` or `.smc` file
 
-All Android versions, old and new, are on the Releases page here.
+Then:
+
+1. **Download [SaturnValley-Android.apk](https://github.com/flyingpengz/saturnvalley-android/releases/latest/download/SaturnValley-Android.apk)**
+   and open it. If Android asks, allow your browser or file app to install it.
+2. **Tap Select EarthBound ROM** and choose your file. Keep the app open while it sets up.
+   This takes a few minutes and only happens once.
+3. **Pick a game.** Tap **Menu** while you play to change any setting.
+
+**To update,** install the new version over the one you have. Your saves stay. Uninstalling
+the app, clearing its data or going back to an older version deletes them, so
+[export your save](#your-saves) first.
 
 ### Install and update with Obtainium
 
-[Obtainium](https://github.com/ImranR98/Obtainium) installs the app from this
-page and tells you when there is a new version.
+[Obtainium](https://github.com/ImranR98/Obtainium) installs the app from this page and tells
+you when there is a new version.
 
-1. In Obtainium, open **Add app** and enter `https://github.com/flyingpengz/saturnvalley-android` as the source URL.
-2. Tap **Add**, then **Install**. Continue from step 3 above to choose your ROM.
+1. In Obtainium, open **Add app** and enter `https://github.com/flyingpengz/saturnvalley-android`
+   as the source URL.
+2. Tap **Add**, then **Install**. Open the app and continue from step 2 above.
 
-**Tested so far:** 0.9.3 runs on an AYN Thor with both screens. Phones and
-foldables have not been tested yet.
+## Two games
+
+Both games are built from the same ROM. Each has its own saves and settings.
+
+| EarthBound | MaternalBound Redux |
+| :-: | :-: |
+| ![Ness and his friends in Scaraba in EarthBound](docs/images/earthbound.png) | ![Ness stands behind his HP box in a Redux battle with Carbon Dog](docs/images/redux.png) |
+
+- **EarthBound** is the original adventure, with its own script, art and music.
+- **[MaternalBound Redux](https://github.com/ShadowOne333/MaternalBound-Redux)** is a fan-made
+  overhaul led by ShadowOne333, with a rewritten script that is closer to Mother 2, new and
+  restored art, running, and a long list of bug fixes.
+
+The main menu's **Extra Modes** has more to do in both games: a **randomizer** with 481 other
+characters to play as, a **boss rush**, **New Game Plus**, **hard mode**, and a **museum** with
+an enemy book. The [PC page](https://github.com/flyingpengz/saturnvalley#what-it-adds) shows
+what they are like.
 
 ## Playing
 
-Play in landscape. On nearly square foldable displays the controls sit below the
-game. On other phones they are see-through in the corners. Tap **Menu** for
-settings. Connect a controller over USB or Bluetooth and press a
-button to hide the touch controls. Press its left stick to open settings, and
-hold its right stick in to rewind. Tap the screen to bring the touch controls back.
+Hold your device sideways. The touch controls fit themselves to your screen.
 
-- **Rewind:** hold **Rewind** on the touch controls. Turn it off in **Menu > Saves**,
-  and the button goes away.
-- **Randomizer:** open it from **Extra Modes** on the main menu. It shuffles either game, or builds an
-  Ancient Cave. The question mark explains every option. In an adventure,
-  **Menu > More > Spoilers** shows what changed. Your own character pictures
-  can't be added on Android, only the 481 that come with the app.
-- **Move a save to another device:** **Menu > Saves > Export save** copies your last
-  in-game save to a `.srm` file. **Import save** shows what is in a file and asks
-  before it uses it. The save it replaces goes to **Save backups**. Save states
-  don't move, and a randomizer adventure has no Export or Import.
-- **Achievements:** sign in to a free [RetroAchievements](https://retroachievements.org)
-  account in **Menu > More > Achievements**. They work in original EarthBound only,
-  not in Redux or the randomizer. This is the one thing the app uses the internet
-  for, and it sends nothing until you sign in.
+| On a foldable | Settings |
+| :-: | :-: |
+| ![Saturn Valley on a nearly square screen, with the touch controls below the game](docs/images/foldable.png) | ![The Video page of the settings menu, open over Onett](docs/images/settings.png) |
 
-## Setup and repair
+- **On a phone,** the buttons are see-through and sit over the game. On a nearly square
+  screen, they sit below it.
+- **Rewind.** Hold **Rewind** to go back. If you don't want the button, turn rewind off in
+  **Menu > Saves**.
+- **Controllers** work over USB and Bluetooth. Press any button and the touch controls hide.
+  Press the left stick for settings, and hold the right stick in to rewind. Tap the screen to
+  bring the touch controls back.
+- **Android's Back** leaves a menu page. It never closes your game. For that, use
+  **Menu > Quit Game**.
+- **Achievements** work in original EarthBound with a free
+  [RetroAchievements](https://retroachievements.org) account. Sign in under
+  **Menu > More > Achievements**. The app uses the internet for nothing else, and sends
+  nothing until you sign in.
 
-Select your own unmodified US EarthBound ROM from the Android file picker.
-Keep the app open until the main menu starts. Once the EarthBound data
-verifies, the app skips setup. An update from 0.3.3 has no Redux data yet, so
-choosing Redux on the main menu asks for the ROM once. For a manual rebuild, save in game and open **Menu >
-More > Setup & Repair**. Choose **Continue** to keep verified data or
-select the ROM again to rebuild it. Clearing app storage also removes saves.
+### Settings worth knowing
 
-Redux keeps its save, settings and states in files/redux. EarthBound's stay
-where 0.3.3 put them. Change Game closes the game's process and starts a new
-one, because SDL cannot start twice in one process.
-
-Android's Back acts as Esc: it leaves a menu page and never closes a running
-game. Use Menu > Quit Game.
-
-## Android settings
-
-- **Video > Scaling** and **Aspect ratio** on Auto pick what suits your screen.
-- **Video > Second screen light** darkens the second screen: Full, Dim or Dimmer.
-- **Video > Screen refresh** can ask Android for 60 Hz. The game draws 60 frames
-  a second, so a 120 Hz screen only uses more battery.
-- **Audio > Other apps' audio** can pause music from other apps while you play.
-- **Audio > Sound buffer** set to Large helps if sound crackles. Sounds play
-  slightly later.
-- **Controls > Touch button size** and **Touch button look** change the on-screen
-  buttons. On a nearly square screen, Normal already fills the panel, so Large
-  looks the same.
-- **Controls > Rumble** is for SMAAAASH hits, knockouts and earthquakes.
-  Choose Strong, Medium, Light or Off.
-
-VSync is left out because Android always waits for the display.
+| In the menu | What it does |
+| --- | --- |
+| **Video > Scaling**, **Aspect ratio** | On Auto, they pick what suits your screen. |
+| **Video > Screen refresh** | Asks for 60 Hz, which can save battery on a 120 Hz screen. |
+| **Audio > Sound buffer** | Set it to Large if the sound crackles. Sounds play slightly later. |
+| **Audio > Other apps' audio** | Pauses music from other apps while you play. |
+| **Controls > Touch button size**, **Touch button look** | Changes the on-screen buttons. |
+| **Controls > Rumble** | Strong, Medium, Light or Off. |
 
 ## Dual-screen handhelds
 
-Open **Menu > Video > Dual screen**. The default is On for a new install on the
-AYN Thor and Off elsewhere. The game stays on the
-display where you launched it. The first available secondary Android
-presentation display shows the companion. This can also be an external monitor.
-Turn the setting off if you do not want party information on that display.
+On a device with two screens, such as the AYN Thor, the game plays on one and the other keeps
+your party, your money and the town map in view.
 
-- The party panel shows level, HP and PP, and your money. Receive the Town Map in game to see the
-  local map, signs and current sector marker. Tap the map to expand or return.
-- Goods, PSI and Equip open those menus on the game display while you walk around. The second
-  screen itself stays as it is while you talk and use menus.
-- In battle, it shows the moving background of the fight, with States, FF, Pad and Menu along the
-  bottom.
-- More holds the other buttons. States opens the save and load menu on the game display, Menu
-  opens settings, and Pad opens the full touch controls (Party returns).
-- FF, under More, toggles fast-forward. In Redux, hold Run to run. In EarthBound, Run follows
-  **Menu > Controls > Run button**. Choose Hold or Toggle there. All of these need a second
-  display that takes touch.
-- The main display keeps controller focus. Disconnect the second display
-  to return to single-screen play. The preference survives restarts.
+| Exploring | In battle |
+| :-: | :-: |
+| ![Onett on the top screen, with the town map, the party's HP and PP and shortcut buttons on the bottom screen](docs/images/two-screens.png) | ![A boss battle on the top screen, with its moving background on the bottom screen](docs/images/two-screens-battle.png) |
 
-A single folding display still uses the existing foldable layout. Firmware
-must expose a separate display that accepts Android Presentation windows.
-Check both screens on real hardware before claiming device compatibility.
+It is on by default on the AYN Thor. On other devices, turn it on in
+**Menu > Video > Dual screen**.
 
-## Known limits
+- **Town map.** It appears once you have the Town Map in the game. Tap it to make it bigger.
+- **Goods, PSI and Equip** open those menus in the game while you walk around.
+- **More** has save states, run, fast-forward, the full touch controls and settings.
+- **In battle,** the fight's moving background fills the second screen.
+- **Second screen light,** also under Video, makes that screen darker.
 
-- 64-bit devices only. Android TV is not set up yet.
-- The phone and foldable layouts have not been tested on a real device yet.
-- Screenshots, adding your own characters and the new version notice are not in the Android app.
+An external monitor can be the second screen too. The buttons need one that takes touch.
 
-## More
+## Your saves
 
-- [Building the app](BUILDING.md)
-- [How the app and the game code fit together](BUILDING.md#where-code-goes)
-- Licensed under the [GPLv3](LICENSE), like the game. Notices for the parts it uses are inside the APK.
-- The randomizer's characters come from [eb-randomizer](https://github.com/stochaztic/eb-randomizer) and its artists. The [full credits](https://github.com/flyingpengz/saturnvalley/blob/main/third_party/eb-randomizer/README.md) are in the APK too.
+- **Move a save** to or from another device, including a PC, with **Menu > Saves > Export
+  save** and **Import save**. Export copies your last in-game save to a `.srm` file. Import
+  shows you what is in a file before it uses it, and backs up the save it replaces.
+- Save states can't be moved, and neither can a randomizer adventure.
+- **If the game data needs rebuilding,** save in the game, then open **Menu > More > Setup &
+  Repair**. Your saves stay.
+
+## Known issues
+
+- **Version 1.0 hasn't been run on a real device yet.** Version 0.9.3 worked on an AYN Thor
+  with both screens. Nobody has tried a phone or a foldable. If you do, please
+  [tell us how it went](https://github.com/flyingpengz/saturnvalley-android/issues/new).
+- **Nobody has played either game from start to finish yet.** Save often, and keep more than
+  one save.
+- **Achievements** haven't been tried with a real account.
+- **Not in the Android app:** Android TV support, adding your own characters, a screenshot
+  button and a notice about new versions.
+
+The pictures on this page were made on a computer from the app's own code, not on a device.
+
+## Report a bug
+
+[Open an issue](https://github.com/flyingpengz/saturnvalley-android/issues/new) and tell us
+your device, your SaturnValley version, which game you were playing and what happened. A
+screenshot helps. Please don't attach your ROM or game data.
+
+## Build it yourself
+
+This repo holds the app and its build scripts. The game itself comes from
+[saturnvalley](https://github.com/flyingpengz/saturnvalley), included here as the `game`
+submodule. See the [build guide](BUILDING.md) and
+[how the app and the game fit together](BUILDING.md#where-code-goes).
+
+## Credits and license
+
+SaturnValley is built on the work of many people. They are all thanked on the
+[main page](https://github.com/flyingpengz/saturnvalley#credits-and-thanks). The randomizer's
+characters come from [eb-randomizer](https://github.com/stochaztic/eb-randomizer) by stochaztic
+and its artists ([credits](https://github.com/flyingpengz/saturnvalley/blob/main/third_party/eb-randomizer/README.md)).
+
+Licensed under the [GPLv3](LICENSE), like the game. Notices for the parts it uses are inside
+the app.
+
+EarthBound is © Nintendo, APE and HAL Laboratory. Please buy the game.
