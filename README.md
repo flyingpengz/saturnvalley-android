@@ -136,7 +136,7 @@ An external monitor can be the second screen too. The buttons need one that take
 
 ## Known issues
 
-- **Version 1.0.1 hasn't been run on a real device yet.** Earlier versions have been
+- **Version 1.1.0 hasn't been run on a real device yet.** Earlier versions have been
   played on an AYN Thor with both screens. Nobody has tried a phone or a foldable. If you do, please
   [tell us how it went](https://github.com/flyingpengz/saturnvalley-android/issues/new).
 - **Nobody has played either game from start to finish yet.** Save often, and keep more than
